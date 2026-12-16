@@ -67,6 +67,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         "nepali_speech"
                     )
                 }
+                status.contentDescription = status.text
             }
         }
         val installButton = Button(this).apply {
@@ -114,9 +115,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openTtsSettings() {
         try {
-            startActivity(Intent(TextToSpeech.Engine.ACTION_TTS_SETTINGS))
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
         } catch (_: Exception) {
             status.text = "फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।"
+            status.contentDescription = status.text
         }
     }
 
