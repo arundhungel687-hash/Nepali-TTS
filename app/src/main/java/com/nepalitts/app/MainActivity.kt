@@ -20,11 +20,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var nepaliReady = false
     private var engineName = "फोनको पूर्वनिर्धारित TTS"
+    private var triedEspeakSelection = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        engineName = "फोनको पूर्वनिर्धारित TTS"
         status = TextView(this).apply {
             text = "नेपाली आवाज जाँच हुँदैछ। कृपया केही क्षण पर्खनुहोस्।"
             textSize = 18f
@@ -122,7 +122,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         try {
             tts = TextToSpeech(this, this)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
     }
@@ -148,6 +148,46 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             announce("फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।")
         }
+    }
+
+    private fun selectEspeakIfInstalled(): Boolean {
+        val engine = tts ?: return false
+        if (triedEspeakSelection) return false
+        triedEspeakSelection = true
+
+        val currentPackage = try { engine.defaultEngine } catch (_: Exception) { null }
+        val espeak = try {
+            engine.engines.firstOrNull { info ->
+                info.name.contains("espeak", ignoreCase = true) ||
+                    info.label.toString().contains("espeak", ignoreCase = true)
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        if (espeak == null) {
+            engineName = "हालको पूर्वनिर्धारित TTS"
+            return false
+        }
+
+        if (espeak.name == currentPackage) {
+            engineName = espeak.label.toString()
+            return false
+        }
+
+        engineName = espeak.label.toString()
+        showStatus("eSpeak NG भेटियो। नेपाली आवाजका लागि eSpeak NG खोलिँदैछ।")
+        engine.stop()
+        engine.shutdown()
+        tts = try {
+            TextToSpeech(this, this, espeak.name)
+        } catch (_: Exception) {
+            null
+        }
+        if (tts == null) {
+            announce("eSpeak NG सुरु हुन सकेन। फोनको TTS सेटिङ जाँच गर्नुहोस्।")
+        }
+        return true
     }
 
     private fun findNepaliVoice(): Boolean {
@@ -182,8 +222,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
 
+        if (selectEspeakIfInstalled()) return
+
         nepaliReady = findNepaliVoice()
-        val engineLabel = engineName.substringAfterLast('.')
+        val engineLabel = engineName
         if (nepaliReady) {
             showStatus("नेपाली आवाज तयार छ। इन्जिन: $engineLabel। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
             announce("नेपाली आवाज तयार भयो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
@@ -202,8 +244,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             })
         } else {
-            showStatus("नेपाली आवाज यो TTS इन्जिनमा भेटिएन। इन्जिन: $engineLabel। eSpeak NG सेटिङमा नेपाली भाषा सक्रिय गर्नुहोस्।")
-            announce("नेपाली आवाज भेटिएन। eSpeak NG सेटिङमा नेपाली भाषा सक्रिय गर्नुहोस्।")
+            showStatus("नेपाली आवाज यो इन्जिनमा भेटिएन। इन्जिन: $engineLabel। eSpeak NG स्थापना र नेपाली भाषा डेटा जाँच गर्नुहोस्।")
+            announce("नेपाली आवाज भेटिएन। eSpeak NG स्थापना र नेपाली भाषा डेटा जाँच गर्नुहोस्।")
         }
     }
 
