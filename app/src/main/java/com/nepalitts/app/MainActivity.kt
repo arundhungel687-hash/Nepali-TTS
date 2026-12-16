@@ -24,7 +24,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        engineName = getSystemService(TextToSpeech::class.java)?.defaultEngine
+        engineName = TextToSpeech.getDefaultEngine(this)
             ?: "फोनको पूर्वनिर्धारित TTS"
         status = TextView(this).apply {
             text = "नेपाली आवाज जाँच हुँदैछ। कृपया केही क्षण पर्खनुहोस्।"
