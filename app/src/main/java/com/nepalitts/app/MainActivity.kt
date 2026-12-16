@@ -1,6 +1,7 @@
 package com.nepalitts.app
 
 import android.app.Activity
+import android.media.AudioAttributes
 import android.content.Intent
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -117,6 +118,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         layout.addView(heading, fullWidthParams())
         layout.addView(status, fullWidthParams())
+        // Keep Stop immediately after the heading so TalkBack users can reach it first.
+        layout.addView(stopButton, fullWidthParams())
         layout.addView(input, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -124,7 +127,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
-        layout.addView(stopButton, fullWidthParams())
         setContentView(layout)
 
         try {
@@ -214,6 +216,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         engineReady = true
+        // Mark app speech as accessibility speech so Android can coordinate it better with TalkBack.
+        tts?.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
         nepaliReady = findNepaliVoice()
         if (nepaliReady) {
             showStatus("नेपाली आवाज उपलब्ध देखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
