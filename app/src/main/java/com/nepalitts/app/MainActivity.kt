@@ -16,6 +16,8 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    // Use eSpeak NG directly; leave the phone's IBM default unchanged.
+    private val nepaliEnginePackage = "com.redzoc.ramees.tts.espeak"
     private lateinit var input: EditText
     private lateinit var status: TextView
     private var nepaliReady = false
@@ -126,7 +128,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(layout)
 
         try {
-            tts = TextToSpeech(this, this)
+            showStatus("eSpeak NG नेपाली इन्जिन सुरु हुँदैछ।")
+            tts = TextToSpeech(this, this, nepaliEnginePackage)
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
@@ -175,7 +178,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "हालको इन्जिनको आवाज सूची पढ्न सकिएन"
         }
         val languageState = if (nepaliReady) "नेपाली भाषा उपलब्ध देखियो" else "नेपाली भाषा उपलब्ध देखिएन"
-        return "TTS जाँच विवरण। पूर्वनिर्धारित इन्जिनको प्याकेज: $defaultName। इन्स्टल भएका इन्जिन: $installed। हालको इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
+        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको eSpeak NG इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
     }
 
     private fun findNepaliVoice(): Boolean {
