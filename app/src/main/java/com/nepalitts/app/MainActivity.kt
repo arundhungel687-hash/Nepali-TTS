@@ -19,8 +19,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var input: EditText
     private lateinit var status: TextView
     private var nepaliReady = false
-    private var engineName = "फोनको पूर्वनिर्धारित TTS"
-    private var triedEspeakSelection = false
+    private var engineReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,8 +64,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
-                    tts == null -> announce("TTS सेवा अझै सुरु भएको छैन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
-                    !nepaliReady -> announce("नेपाली आवाज तयार छैन। स्थिति सन्देश पढ्नुहोस् र TTS सेटिङ जाँच गर्नुहोस्।")
+                    !engineReady || tts == null -> announce("TTS सेवा अझै सुरु भएको छैन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
+                    !nepaliReady -> announce("नेपाली आवाज यो TTS इन्जिनमा उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
                     else -> {
                         val result = tts?.speak(
                             spokenText,
@@ -77,13 +76,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         if (result == TextToSpeech.SUCCESS) {
                             showStatus("नेपाली पाठ पढ्न पठाइयो।")
                         } else {
-                            announce("नेपाली आवाज सुरु हुन सकेन। TTS इन्जिनले त्रुटि दिएको छ।")
+                            announce("नेपाली आवाज सुरु हुन सकेन। TTS इन्जिनले त्रुटि दिएको छ। TTS जाँच विवरण पढ्नुहोस्।")
                         }
                     }
                 }
             }
         }
 
+        val diagnosticButton = Button(this).apply {
+            text = "TTS जाँच विवरण पढ्नुहोस्"
+            textSize = 18f
+            setOnClickListener { announce(buildTtsDiagnostics()) }
+        }
         val installButton = Button(this).apply {
             text = "नेपाली आवाज स्थापना गर्ने प्रयास गर्नुहोस्"
             textSize = 18f
@@ -115,6 +119,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         layout.addView(speakButton, fullWidthParams())
+        layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
         layout.addView(stopButton, fullWidthParams())
@@ -150,49 +155,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun selectEspeakIfInstalled(): Boolean {
-        val engine = tts ?: return false
-        if (triedEspeakSelection) return false
-        triedEspeakSelection = true
-
-        val currentPackage = try { engine.defaultEngine } catch (_: Exception) { null }
-        val espeak = try {
-            engine.engines.firstOrNull { info ->
-                info.name.contains("espeak", ignoreCase = true) ||
-                    info.label.toString().contains("espeak", ignoreCase = true)
-            }
+    private fun buildTtsDiagnostics(): String {
+        val engine = tts ?: return "TTS सेवा अहिले उपलब्ध छैन।"
+        val defaultName = try { engine.defaultEngine ?: "पहिचान भएन" } catch (_: Exception) { "पढ्न सकिएन" }
+        val installed = try {
+            engine.engines.joinToString(separator = "। ") { info ->
+                "${info.label} प्याकेज ${info.name}"
+            }.ifBlank { "कुनै इन्जिन सूचीमा आएन" }
         } catch (_: Exception) {
-            null
+            "इन्स्टल भएका इन्जिन पढ्न सकिएन"
         }
-
-        if (espeak == null) {
-            engineName = "हालको पूर्वनिर्धारित TTS"
-            return false
-        }
-
-        if (espeak.name == currentPackage) {
-            engineName = espeak.label.toString()
-            return false
-        }
-
-        engineName = espeak.label.toString()
-        showStatus("eSpeak NG भेटियो। नेपाली आवाजका लागि eSpeak NG खोलिँदैछ।")
-        engine.stop()
-        engine.shutdown()
-        tts = try {
-            TextToSpeech(this, this, espeak.name)
+        val voiceList = try {
+            engine.voices.orEmpty()
+                .map { voice -> "${voice.name}, भाषा ${voice.locale.toLanguageTag()}" }
+                .distinct()
+                .joinToString(separator = "। ")
+                .ifBlank { "हालको इन्जिनले आवाजको सूची दिएन" }
         } catch (_: Exception) {
-            null
+            "हालको इन्जिनको आवाज सूची पढ्न सकिएन"
         }
-        if (tts == null) {
-            announce("eSpeak NG सुरु हुन सकेन। फोनको TTS सेटिङ जाँच गर्नुहोस्।")
-        }
-        return true
+        val languageState = if (nepaliReady) "नेपाली भाषा उपलब्ध देखियो" else "नेपाली भाषा उपलब्ध देखिएन"
+        return "TTS जाँच विवरण। पूर्वनिर्धारित इन्जिनको प्याकेज: $defaultName। इन्स्टल भएका इन्जिन: $installed। हालको इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
     }
 
     private fun findNepaliVoice(): Boolean {
         val engine = tts ?: return false
-        val voices = engine.voices ?: emptySet()
+        val voices = engine.voices.orEmpty()
         val nepaliVoice = voices.firstOrNull {
             val code = it.locale.language.lowercase(Locale.ROOT)
             code == "ne" || code == "nep"
@@ -216,37 +204,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onInit(result: Int) {
         if (result != TextToSpeech.SUCCESS) {
+            engineReady = false
             nepaliReady = false
-            showStatus("TTS सेवा सुरु हुन सकेन। फोनको TTS सेटिङ जाँच गर्नुहोस्।")
-            announce("TTS सेवा सुरु हुन सकेन।")
+            announce("TTS सेवा सुरु हुन सकेन। फोनको TTS सेटिङ जाँच गर्नुहोस्।")
             return
         }
 
-        if (selectEspeakIfInstalled()) return
-
+        engineReady = true
         nepaliReady = findNepaliVoice()
-        val engineLabel = engineName
         if (nepaliReady) {
-            showStatus("नेपाली आवाज तयार छ। इन्जिन: $engineLabel। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
-            announce("नेपाली आवाज तयार भयो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    runOnUiThread { showStatus("नेपाली पाठ पढिँदैछ।") }
-                }
-                override fun onDone(utteranceId: String?) {
-                    runOnUiThread { showStatus("नेपाली पाठ पढेर सकियो।") }
-                }
-                override fun onError(utteranceId: String?) {
-                    runOnUiThread { announce("नेपाली आवाज पढ्दा त्रुटि आयो। TTS इन्जिन वा नेपाली आवाज जाँच गर्नुहोस्।") }
-                }
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    onError(utteranceId)
-                }
-            })
+            showStatus("नेपाली आवाज उपलब्ध देखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
+            announce("नेपाली आवाज तयार भयो।")
         } else {
-            showStatus("नेपाली आवाज यो इन्जिनमा भेटिएन। इन्जिन: $engineLabel। eSpeak NG स्थापना र नेपाली भाषा डेटा जाँच गर्नुहोस्।")
-            announce("नेपाली आवाज भेटिएन। eSpeak NG स्थापना र नेपाली भाषा डेटा जाँच गर्नुहोस्।")
+            showStatus("हालको TTS इन्जिनमा नेपाली आवाज उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
+            announce("नेपाली आवाज उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
         }
+
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                runOnUiThread { showStatus("नेपाली पाठ पढिँदैछ।") }
+            }
+            override fun onDone(utteranceId: String?) {
+                runOnUiThread { showStatus("नेपाली पाठ पढेर सकियो।") }
+            }
+            override fun onError(utteranceId: String?) {
+                runOnUiThread { announce("नेपाली आवाज पढ्दा त्रुटि आयो। TTS इन्जिन वा नेपाली आवाज जाँच गर्नुहोस्।") }
+            }
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                onError(utteranceId)
+            }
+        })
     }
 
     override fun onDestroy() {
