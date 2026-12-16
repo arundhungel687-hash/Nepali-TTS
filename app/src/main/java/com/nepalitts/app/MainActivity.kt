@@ -3,7 +3,6 @@ package com.nepalitts.app
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
@@ -115,7 +114,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openTtsSettings() {
         try {
-            startActivity(Intent(Settings.ACTION_TTS_SETTINGS))
+            startActivity(Intent(TextToSpeech.Engine.ACTION_TTS_SETTINGS))
         } catch (_: Exception) {
             status.text = "फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।"
         }
