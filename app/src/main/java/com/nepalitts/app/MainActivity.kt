@@ -137,6 +137,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    // Quick accessible stop shortcut: press the phone's Volume Down key while speech is playing.
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN &&
+            tts?.isSpeaking == true
+        ) {
+            tts?.stop()
+            showStatus("नेपाली आवाज बन्द गरियो।")
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private fun fullWidthParams() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
