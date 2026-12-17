@@ -1,6 +1,7 @@
 package com.nepalitts.app
 
 import android.app.Activity
+import android.content.Context
 import android.media.AudioAttributes
 import android.content.Intent
 import android.os.Bundle
@@ -9,6 +10,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -23,6 +25,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var nepaliReady = false
     private var engineReady = false
+
+    // Give TalkBack priority as soon as the user swipes to an accessible control.
+    // This prevents app speech from masking the screen reader's announcement.
+    private inner class TalkBackAwareLayout(context: Context) : LinearLayout(context) {
+        override fun onRequestSendAccessibilityEvent(
+            child: View,
+            event: AccessibilityEvent
+        ): Boolean {
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED &&
+                tts?.isSpeaking == true
+            ) {
+                tts?.stop()
+                showStatus("नेपाली आवाज रोकियो ताकि TalkBack ले नियन्त्रण पढ्न सकोस्।")
+            }
+            return super.onRequestSendAccessibilityEvent(child, event)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +61,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             contentDescription = "नेपाली पाठ लेख्ने ठाउँ"
         }
 
-        val layout = LinearLayout(this).apply {
+        val layout = TalkBackAwareLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 24)
