@@ -231,10 +231,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         engineReady = true
-        // Mark app speech as accessibility speech so Android can coordinate it better with TalkBack.
+        // Use Android's accessibility audio usage so screen-reader speech can coordinate with app speech.
         tts?.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
