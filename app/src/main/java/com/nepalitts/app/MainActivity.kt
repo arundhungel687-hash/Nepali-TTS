@@ -32,7 +32,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 18f
             setPadding(0, 16, 0, 16)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         input = EditText(this).apply {
             hint = "यहाँ नेपाली लेख्नुहोस्"
@@ -110,6 +109,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val stopButton = Button(this).apply {
             text = "आवाज बन्द गर्नुहोस्"
             textSize = 20f
+            contentDescription = "नेपाली आवाज तुरुन्त बन्द गर्नुहोस्"
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             setOnClickListener {
                 tts?.stop()
                 announce("आवाज बन्द गरियो।")
@@ -117,9 +119,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         layout.addView(heading, fullWidthParams())
-        layout.addView(status, fullWidthParams())
-        // Keep Stop immediately after the heading so TalkBack users can reach it first.
+        // Put the stop control first in TalkBack traversal, before changing status text.
         layout.addView(stopButton, fullWidthParams())
+        layout.addView(status, fullWidthParams())
         layout.addView(input, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -232,7 +234,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // Mark app speech as accessibility speech so Android can coordinate it better with TalkBack.
         tts?.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
