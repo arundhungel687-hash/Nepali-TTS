@@ -262,3 +262,31 @@ Commits in this implementation slice:
 - `f73ec9c` — register voice-data check activity.
 
 Important limitations: this is an initial source integration, not a release-ready app. The model downloader/extractor and accessible voice-selection UI are not implemented yet. The current launcher Activity still contains the old external-eSpeak diagnostic path. No CI build has yet been observed for these commits, so Kotlin/Gradle compatibility is unverified. In particular, the Android service callback lifecycle, Piper phonemizer initialization, file-backed model inference, and cancellation behavior still require compilation and device tests. Do not distribute this APK as ready.
+
+
+## Model installer and app controls added — 2026-12-18
+
+The next implementation slice adds:
+
+- `NepaliModelInstaller.kt`: downloads the official Chitwan or Google Sherpa-ONNX archive over HTTPS, checks the expected archive length, extracts only the matching ONNX model, its JSON metadata, and `tokens.txt`, verifies the ONNX file size and MD5 from the upstream Piper voice manifest, and installs into app-private `filesDir/voices/<voice>`.
+- The installer checks available internal storage before starting. It installs one model at a time and skips re-downloading a model that passes the local integrity check.
+- Apache Commons Compress 1.27.1 is added for BZip2/TAR archive extraction.
+- The launcher UI now has separate TalkBack-labeled controls to install Chitwan and Google voices and select the preferred voice. The app's preview TTS client now targets this app's own engine package instead of the separately installed eSpeak engine.
+- The engine preview selects the requested voice name instead of always choosing the first Nepali voice.
+
+The installer and UI are source-level implementation only until the current GitHub Actions build completes. The model archives are roughly 64.1 MiB (Chitwan) and 76.5 MiB (Google); extraction requires additional free storage, which is checked before download.
+
+## CI compiler feedback and correction
+
+The first build containing the new Android TTS service failed because the code treated `SynthesisCallback.audioAvailable()` as a Boolean. Android's API returns an integer status code. The service was corrected to compare the result with `TextToSpeech.SUCCESS` and cancel generation on any non-success result. Later commits also improve checksum formatting and API 23 compatibility.
+
+The current V2 branch includes these implementation commits:
+- `0919afc` model installer.
+- `2cb86b5` archive extraction dependency.
+- `2afb422` accessible install and voice-selection UI.
+- `bf57c81` synthesis callback status correction.
+- `fe9f8a9` checksum and Android API compatibility corrections.
+- `325247d` selected voice handling.
+- `5d1ec21` free-storage check.
+
+As of this note, Actions runs for the newer commits are still queued/in progress. A successful compile and APK inspection have not yet been confirmed. Model inference and TalkBack cancellation still require real Galaxy A23 device testing. The APK must not be distributed as release-ready before those gates pass.
