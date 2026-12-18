@@ -125,18 +125,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "पुरुष आवाज चयन गर्नुहोस्"
             textSize = 18f
             setOnClickListener {
-                NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_CHITWAN
-                restartNepaliEngine()
-                announce("चितवन पुरुष आवाज चयन गरियो।")
+                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_CHITWAN)) {
+                    announce("चितवन पुरुष आवाज पहिले स्थापना गर्नुहोस्।")
+                } else {
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_CHITWAN
+                    restartNepaliEngine()
+                    announce("चितवन पुरुष आवाज चयन गरियो।")
+                }
             }
         }
         val femaleVoiceButton = Button(this).apply {
             text = "महिला आवाज चयन गर्नुहोस्"
             textSize = 18f
             setOnClickListener {
-                NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
-                restartNepaliEngine()
-                announce("Google नेपाली महिला आवाज चयन गरियो।")
+                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_GOOGLE)) {
+                    announce("Google नेपाली महिला आवाज पहिले स्थापना गर्नुहोस्।")
+                } else {
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
+                    restartNepaliEngine()
+                    announce("Google नेपाली महिला आवाज चयन गरियो।")
+                }
             }
         }
         val settingsButton = Button(this).apply {
