@@ -13,44 +13,46 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Downloads and installs one official Sherpa-ONNX Nepali Piper model at a time.
- * Only the ONNX file, its JSON metadata, and tokens.txt are extracted.
+ * Downloads official Sherpa-ONNX Nepali Piper archives.
+ * The archive SHA-256 authenticates the exact upstream package. We deliberately
+ * do not pin ONNX sizes/MD5 values copied from a different Piper conversion.
  */
 object NepaliModelInstaller {
     data class Model(
         val id: String,
         val archiveUrl: String,
         val archiveBytes: Long,
-        val modelFile: String,
-        val modelBytes: Long,
-        val modelMd5: String
+        val archiveSha256: String,
+        val modelFile: String
     )
 
     val CHITWAN = Model(
         "chitwan",
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-chitwan-medium.tar.bz2",
         67213467L,
-        "ne_NP-chitwan-medium.onnx",
-        63221984L,
-        "be7be4a128aa3d0f12514dd31cd0742b"
+        "65fa157c090844bbe5b38c1c3e4321535f569fdbb526c08aaa2ad22c09d51279",
+        "ne_NP-chitwan-medium.onnx"
     )
     val GOOGLE = Model(
         "google",
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-google-medium.tar.bz2",
         80242801L,
-        "ne_NP-google-medium.onnx",
-        76786611L,
-        "f358cf460cf4aeff392666ef975cd458"
+        "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a42caca2a",
+        "ne_NP-google-medium.onnx"
     )
+
+    private val markerName = ".verified_archive_sha256"
 
     fun isInstalled(context: Context, model: Model): Boolean {
         val dir = File(context.filesDir, "voices/${model.id}")
         val onnx = File(dir, model.modelFile)
         val tokens = File(dir, "tokens.txt")
         val metadata = File(dir, model.modelFile + ".json")
-        return onnx.isFile && onnx.length() == model.modelBytes &&
-            md5(onnx) == model.modelMd5 && tokens.isFile && tokens.length() > 0 &&
-            metadata.isFile && metadata.length() > 0
+        val marker = File(dir, markerName)
+        return onnx.isFile && onnx.length() > 0L &&
+            tokens.isFile && tokens.length() > 0L &&
+            metadata.isFile && metadata.length() > 0L &&
+            marker.isFile && marker.readText().trim() == model.archiveSha256
     }
 
     fun install(context: Context, model: Model, progress: (String) -> Unit) {
@@ -58,11 +60,12 @@ object NepaliModelInstaller {
             progress("यो नेपाली आवाज पहिले नै स्थापना भएको छ")
             return
         }
-        val requiredBytes = model.archiveBytes + model.modelBytes + 20L * 1024L * 1024L
+        val requiredBytes = model.archiveBytes * 2L + 20L * 1024L * 1024L
         val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
         check(availableBytes >= requiredBytes) {
             "यो आवाज स्थापना गर्न कम्तीमा " + (requiredBytes / (1024 * 1024)) + " MB खाली ठाउँ चाहिन्छ"
         }
+
         val root = File(context.filesDir, "voices")
         check(root.exists() || root.mkdirs()) { "फोनको भण्डारणमा voice folder बनाउन सकिएन" }
         val work = File(context.cacheDir, "nepali-model-${model.id}")
@@ -75,24 +78,21 @@ object NepaliModelInstaller {
         try {
             progress("डाउनलोड सुरु हुँदैछ")
             download(model, archive, progress)
-            progress("मोडेल फाइलहरू जाँच हुँदैछन्")
+            progress("डाउनलोडको सुरक्षा जाँच हुँदैछ")
+            val actualArchiveHash = sha256(archive)
+            check(actualArchiveHash == model.archiveSha256) {
+                "डाउनलोड गरिएको मोडेलको SHA-256 मिलेन। फाइल बिग्रिएको वा फरक छ।"
+            }
+
+            progress("मोडेल फाइलहरू निकालिँदै र जाँचिँदैछन्")
             extractRequiredFiles(archive, staging, model)
             val onnx = File(staging, model.modelFile)
             val tokens = File(staging, "tokens.txt")
             val metadata = File(staging, model.modelFile + ".json")
-            check(onnx.isFile) { "ONNX मोडेल फाइल भेटिएन" }
-            val actualModelBytes = onnx.length()
-            val actualModelMd5 = md5(onnx)
-            check(actualModelBytes == model.modelBytes) {
-                "ONNX आकार मिलेन। प्राप्त: " + actualModelBytes +
-                    " bytes, अपेक्षित: " + model.modelBytes +
-                    " bytes। MD5: " + actualModelMd5
-            }
-            check(actualModelMd5 == model.modelMd5) {
-                "ONNX checksum मिलेन। प्राप्त MD5: " + actualModelMd5
-            }
-            check(tokens.isFile && tokens.length() > 0) { "tokens.txt फाइल भेटिएन" }
-            check(metadata.isFile && metadata.length() > 0) { "मोडेल metadata भेटिएन" }
+            check(onnx.isFile && onnx.length() > 0L) { "ONNX मोडेल फाइल खाली वा अनुपस्थित छ" }
+            check(tokens.isFile && tokens.length() > 0L) { "tokens.txt फाइल भेटिएन" }
+            check(metadata.isFile && metadata.length() > 0L) { "मोडेल metadata भेटिएन" }
+            File(staging, markerName).writeText(model.archiveSha256)
 
             progress("मोडेल फोनमा सुरक्षित हुँदैछ")
             val target = File(root, model.id)
@@ -102,8 +102,7 @@ object NepaliModelInstaller {
             if (hadPrevious) {
                 check(target.renameTo(backup)) { "पुरानो आवाज सुरक्षित गर्न सकिएन" }
             }
-            val installed = staging.renameTo(target)
-            if (!installed) {
+            if (!staging.renameTo(target)) {
                 if (hadPrevious) backup.renameTo(target)
                 error("मोडेललाई स्थायी भण्डारणमा सार्न सकिएन")
             }
@@ -209,13 +208,16 @@ object NepaliModelInstaller {
                         val outputName = when (name) {
                             model.modelFile -> { foundModel = true; model.modelFile }
                             "tokens.txt" -> { foundTokens = true; "tokens.txt" }
-                            model.modelFile + ".json" -> { foundMetadata = true; model.modelFile + ".json" }
+                            model.modelFile + ".json" -> {
+                                foundMetadata = true
+                                model.modelFile + ".json"
+                            }
                             else -> null
                         } ?: continue
+
                         val output = File(destination, outputName)
+                        var copied = 0L
                         FileOutputStream(output).use { stream ->
-                            // Copy only this TAR entry. copyTo() would continue
-                            // through later entries and corrupt the extracted ONNX file.
                             var remaining = entry.size
                             val buffer = ByteArray(64 * 1024)
                             while (remaining > 0L) {
@@ -225,18 +227,24 @@ object NepaliModelInstaller {
                                 }
                                 stream.write(buffer, 0, count)
                                 remaining -= count.toLong()
+                                copied += count.toLong()
                             }
                             stream.fd.sync()
+                        }
+                        check(copied == entry.size && output.length() == entry.size) {
+                            "निकालिएको फाइलको आकार archive सँग मिलेन: " + outputName
                         }
                     }
                 }
             }
         }
-        check(foundModel && foundTokens && foundMetadata) { "आवश्यक मोडेल फाइलहरू archive मा भेटिएनन्" }
+        check(foundModel && foundTokens && foundMetadata) {
+            "आवश्यक मोडेल फाइलहरू archive मा भेटिएनन्"
+        }
     }
 
-    private fun md5(file: File): String {
-        val digest = MessageDigest.getInstance("MD5")
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -245,7 +253,9 @@ object NepaliModelInstaller {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
     }
 
     private fun deleteRecursively(file: File) {
