@@ -87,9 +87,25 @@ object NepaliModelInstaller {
 
             progress("मोडेल फोनमा सुरक्षित हुँदैछ")
             val target = File(root, model.id)
-            deleteRecursively(target)
-            check(staging.renameTo(target)) { "मोडेललाई स्थायी भण्डारणमा सार्न सकिएन" }
-            check(isInstalled(context, model)) { "स्थापना जाँच सफल भएन" }
+            val backup = File(root, "${model.id}.previous")
+            deleteRecursively(backup)
+            val hadPrevious = target.exists()
+            if (hadPrevious) {
+                check(target.renameTo(backup)) { "पुरानो आवाज सुरक्षित गर्न सकिएन" }
+            }
+            val installed = staging.renameTo(target)
+            if (!installed) {
+                if (hadPrevious) backup.renameTo(target)
+                error("मोडेललाई स्थायी भण्डारणमा सार्न सकिएन")
+            }
+            try {
+                check(isInstalled(context, model)) { "स्थापना जाँच सफल भएन" }
+            } catch (error: Throwable) {
+                deleteRecursively(target)
+                if (hadPrevious) backup.renameTo(target)
+                throw error
+            }
+            deleteRecursively(backup)
             progress("स्थापना सफल भयो")
         } finally {
             deleteRecursively(work)
