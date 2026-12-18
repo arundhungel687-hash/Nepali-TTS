@@ -68,3 +68,34 @@ The Chitwan model has one speaker. The Google medium model has 18 speakers. Spea
 ## Next implementation gate
 
 Do not add a manifest service declaration until the matching Sherpa-ONNX TtsService, engine implementation, metadata XML, model configuration, and native runtime dependencies are integrated together. A manifest-only declaration would create a broken/nonexistent service. The next code change must bring in the upstream engine implementation and adapt its model configuration, then run CI and inspect the resulting APK before calling it ready.
+
+
+## Model archive verification result — 2026-12-18
+
+The new GitHub Actions workflow `Verify Nepali TTS Models` completed successfully on the V2 branch (run 50241369310). Its report confirms:
+- Chitwan medium: ONNX model present (reported 61 MB) and `tokens.txt` present.
+- Google medium: ONNX model present (reported 74 MB) and `tokens.txt` present.
+- Both model archives passed file-presence checks.
+
+This is an archive/file-integrity gate only. It does not prove that the models load in Sherpa-ONNX, synthesize audio, or work as an Android system engine. Those tests remain required.
+
+## Upstream Android engine integration findings
+
+Inspection of the official upstream Android project confirms that a working engine is more than a manifest entry. Its application module includes:
+- The complete `TtsService` implementation and related Kotlin/Android activities.
+- Android TTS service metadata (`res/xml/tts_engine.xml`) and the required voice-data/configuration flows.
+- The Sherpa-ONNX runtime plus the Piper phonemizer dependency (`com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1`) for models without a lexicon.
+- The model-specific configuration and model files, with the matching runtime/native libraries packaged for the target ABI.
+
+The upstream Gradle project currently uses Android Gradle Plugin 8.2.0, Kotlin 1.9.0, compileSdk 34, and minSdk 21. The current repository's simple Activity wrapper does not yet contain these engine components. Integration must therefore be done as a complete, compatible upstream-engine adaptation, not by adding only a service declaration or dependency.
+
+Official upstream project:
+https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxTtsEngine
+
+## Immediate next gates
+
+1. Bring the complete upstream TTS engine implementation and its resource/configuration files into the V2 branch, preserving the existing V1 branch.
+2. Resolve and verify the Sherpa-ONNX and Piper phonemizer Android runtime dependencies for arm64-v8a.
+3. Configure the Chitwan model first and add the Google multi-speaker model only after inference and speaker-sample tests.
+4. Run CI to build the actual engine APK; inspect its manifest, package contents, ABI, and size.
+5. Test installation, engine selection, TalkBack speech, and cancellation on a physical Samsung Galaxy A23. Do not call the APK complete before these tests pass.
