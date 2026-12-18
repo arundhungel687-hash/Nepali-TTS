@@ -1,6 +1,7 @@
 package com.nepalitts.app
 
 import android.content.Context
+import android.os.StatFs
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import java.io.BufferedInputStream
@@ -51,6 +52,15 @@ object NepaliModelInstaller {
     }
 
     fun install(context: Context, model: Model, progress: (String) -> Unit) {
+        if (isInstalled(context, model)) {
+            progress("यो नेपाली आवाज पहिले नै स्थापना भएको छ")
+            return
+        }
+        val requiredBytes = model.archiveBytes + model.modelBytes + 20L * 1024L * 1024L
+        val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
+        check(availableBytes >= requiredBytes) {
+            "यो आवाज स्थापना गर्न कम्तीमा " + (requiredBytes / (1024 * 1024)) + " MB खाली ठाउँ चाहिन्छ"
+        }
         val root = File(context.filesDir, "voices")
         check(root.exists() || root.mkdirs()) { "फोनको भण्डारणमा voice folder बनाउन सकिएन" }
         val work = File(context.cacheDir, "nepali-model-${model.id}")
