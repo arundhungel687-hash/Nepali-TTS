@@ -113,21 +113,56 @@ object NepaliModelInstaller {
     }
 
     private fun download(model: Model, destination: File, progress: (String) -> Unit) {
+        var lastError: Throwable? = null
+        for (attempt in 1..3) {
+            destination.delete()
+            try {
+                downloadOnce(model, destination, progress)
+                return
+            } catch (error: Throwable) {
+                lastError = error
+                destination.delete()
+                if (attempt == 3) break
+                progress("डाउनलोडमा समस्या आयो। " + (attempt + 1) + " औँ पटक पुनः प्रयास हुँदैछ।")
+                try {
+                    Thread.sleep(1500L * attempt)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IllegalStateException("डाउनलोड रोकियो", interrupted)
+                }
+            }
+        }
+        throw IllegalStateException(
+            "तीन पटक प्रयास गर्दा पनि आवाज डाउनलोड भएन। इन्टरनेट जडान जाँचेर फेरि प्रयास गर्नुहोस्।",
+            lastError
+        )
+    }
+
+    private fun downloadOnce(model: Model, destination: File, progress: (String) -> Unit) {
         val connection = (URL(model.archiveUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 30000
-            readTimeout = 60000
+            connectTimeout = 45000
+            readTimeout = 120000
             instanceFollowRedirects = true
             requestMethod = "GET"
+            setRequestProperty("User-Agent", "NepaliTTS-Android")
         }
         try {
             val code = connection.responseCode
-            check(code in 200..299) { "मोडेल डाउनलोड गर्दा HTTP त्रुटि: $code" }
+            if (code !in 200..299) {
+                if (code == 408 || code == 429 || code >= 500) {
+                    throw java.io.IOException("मोडेल डाउनलोड गर्दा अस्थायी HTTP त्रुटि: " + code)
+                }
+                throw IllegalStateException("मोडेल डाउनलोड गर्दा HTTP त्रुटि: " + code)
+            }
             val declared = connection.contentLength.toLong()
-            if (declared > 0) check(declared == model.archiveBytes) { "डाउनलोड फाइलको आकार अपेक्षाभन्दा फरक छ" }
+            if (declared > 0 && declared != model.archiveBytes) {
+                throw java.io.IOException("डाउनलोड फाइलको आकार अपेक्षाभन्दा फरक छ")
+            }
             connection.inputStream.use { input ->
                 FileOutputStream(destination).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var total = 0L
+                    var lastPercent = -1
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -135,10 +170,15 @@ object NepaliModelInstaller {
                         check(total <= model.archiveBytes) { "डाउनलोड फाइल अपेक्षाभन्दा ठूलो भयो" }
                         output.write(buffer, 0, count)
                         val percent = (total * 100 / model.archiveBytes).toInt()
-                        progress("डाउनलोड हुँदैछ: $percent प्रतिशत")
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            progress("डाउनलोड हुँदैछ: " + percent + " प्रतिशत")
+                        }
                     }
                     output.fd.sync()
-                    check(total == model.archiveBytes) { "डाउनलोड अपूरो भयो" }
+                    if (total != model.archiveBytes) {
+                        throw java.io.IOException("डाउनलोड अपूरो भयो")
+                    }
                 }
             }
         } finally {
