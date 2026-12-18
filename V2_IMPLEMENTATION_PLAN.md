@@ -199,3 +199,12 @@ The AndroidX correction is committed to `nepali-tts-v2`. A fresh workflow run fo
 ## Integration safety note
 
 The current upstream TTS engine source still relies on its own Kotlin JNI wrapper and packaged `sherpa-onnx-jni` native libraries; its engine module does not simply become functional by adding the JitPack AAR line to this repository. The upstream service also ignores callback cancellation. V2 integration must select one complete native-runtime packaging route and implement request-scoped cancellation before registering the Android TTS service. The existing V2 manifest and Activity are still the diagnostic wrapper and external-eSpeak client, not a standalone Nepali system TTS engine.
+
+
+## V2 build #52 artifact inspection — 2026-12-18
+
+- GitHub Actions run 50270262063 completed successfully for commit d17062d4e3f4ea4799f863526b06a60cd6751417.
+- The workflow uploaded artifact Nepali-TTS-APK-nepali-tts-v2 (artifact ID 17213993856). The APK was downloaded and inspected from the artifact ZIP.
+- The APK contains Sherpa-ONNX native libraries for arm64-v8a, armeabi-v7a, and x86_64, plus Piper phonemizer JNI libraries. This confirms the current Gradle dependency is packaging native runtime libraries; the earlier concern that no native libraries were packaged is resolved for this build.
+- The APK does not contain the Nepali ONNX model files, and the current app manifest does not declare a TextToSpeechService. The current source still uses Android TextToSpeech to call the separately installed eSpeak package. Therefore this artifact is only a build/packaging milestone and is NOT the requested standalone offline Nepali system TTS engine.
+- Next work: integrate the actual Sherpa OfflineTts service and model provisioning. Implement a cooperative cancellation flag checked between audio chunks; Android TextToSpeechService.onStop() must set the flag, and the synthesis callback must stop sending audio and call the appropriate callback completion/error path without blocking TalkBack. Test callback cancellation and service registration before distributing any APK.
