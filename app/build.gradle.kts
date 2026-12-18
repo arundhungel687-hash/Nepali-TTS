@@ -15,6 +15,11 @@ android {
         versionName = "2.0.0-alpha01"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // ABI filters belong inside defaultConfig in the Android Gradle DSL.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     compileOptions {
@@ -28,12 +33,6 @@ android {
 
     buildFeatures {
         viewBinding = true
-    }
-
-    // The initial V2 runtime targets current Samsung ARM64 phones.
-    // Keep emulator ABIs available for CI and future testing.
-    ndk {
-        abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     }
 
     packaging {
