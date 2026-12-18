@@ -4,27 +4,36 @@ This branch is the isolated V2 development line. The working `main` branch and i
 
 ## Goal
 
-Build an Android **system TextToSpeech engine** for Nepali that works offline after voice-model installation, is selectable in Android Text-to-speech settings, and can be used by TalkBack and other apps. The companion app will provide accessible voice selection, preview, speed, diagnostics, and stop controls.
+Build an Android system TextToSpeech engine for Nepali that works offline after voice-model installation, is selectable in Android Text-to-speech settings, and can be used by TalkBack and other apps. The companion app will provide accessible voice selection, preview, speed, diagnostics, and stop controls.
 
-## Verified model candidates (18 December 2026)
+## Verified Nepali model candidates
 
-1. **Piper Google Nepali (Nepal), medium** — 22,050 Hz, 18 speaker IDs, model file about 76.8 MB. The voice catalogue labels the collection female, so do not assume it provides a male voice. Listen to each speaker sample and select suitable voices.
-2. **Piper Chitwan Nepali (Nepal), medium** — one speaker, about 63.2 MB. The catalogue identifies it as male; test pronunciation and audio quality.
-3. **Seto Bagh Nepali, medium (community model)** — 18 speakers and catalogue metadata indicates female and male samples. Its OpenRAIL licence and redistribution conditions must be reviewed before bundling or distributing it.
+### First test model: Piper Chitwan Nepali (Nepal), medium
 
-Model metadata and samples:
-- https://piperhub.org/voices/language/ne/
-- https://piperhub.org/model/google-nepali-np-medium/
-- https://piperhub.org/model/seto-bagh-nepali-ne-medium/
-- https://github.com/rhasspy/piper/blob/master/src/python_run/piper/voices.json
+- One speaker; 22,050 Hz output.
+- Sherpa-ONNX publishes a converted model and an Android TTS Engine APK for both arm64-v8a and armeabi-v7a.
+- The model page includes Kotlin and Java inference examples and the model archive.
+- This is the first model to test because it is the agreed male-voice starting candidate. The speaker's actual perceived gender and pronunciation still need listening tests; metadata alone is not a substitute for listening.
 
-## Runtime and Android integration
-
-Use **sherpa-onnx** for on-device neural inference. Its documentation already lists a converted Nepali Piper medium model, an Android TTS Engine APK, and source code for the Android system-engine implementation:
-- https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-google-medium.html
+Official model and Android engine:
+- https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-chitwan-medium.html
+- https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-chitwan-medium.tar.bz2
 - https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxTtsEngine
 
-Do not merely call Android's `TextToSpeech` API from the companion app: that only speaks inside the app and does not make this app a system TTS engine. V2 must implement Android's `TextToSpeechService` / `onSynthesizeText` integration (or adapt the upstream sherpa-onnx TTS Engine implementation) and declare the TTS service correctly in the manifest.
+### Second candidate: Piper Google Nepali (Nepal), medium
+
+- 18 speakers; 22,050 Hz output.
+- Also has a Sherpa-ONNX Android TTS Engine build.
+- Test its speaker IDs and samples before assigning female/male labels or selecting defaults.
+
+Official model:
+- https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-google-medium.html
+
+## Android integration route
+
+Sherpa-ONNX documents an Android TTS Engine application and publishes model-specific Android APKs. We will inspect and adapt the upstream `SherpaOnnxTtsEngine` implementation rather than only invoking Android's `TextToSpeech` API from the existing Activity. The latter would only speak inside the companion app and would not register this app as a system TTS engine.
+
+The system engine must correctly implement Android's TTS service lifecycle, synthesis callbacks, cancellation, audio format handling, and engine metadata. Model files must be stored locally; once installed, synthesis must not require network access.
 
 ## Accessibility and quality acceptance tests
 
@@ -32,12 +41,17 @@ Do not merely call Android's `TextToSpeech` API from the companion app: that onl
 - TalkBack reads Nepali text in Settings, apps, web pages, and editable controls.
 - Stop/cancel interrupts speech promptly; focus changes do not leave app audio masking TalkBack.
 - No network is needed for synthesis after model files are installed.
-- Test Nepali conjuncts, मात्रा, punctuation, numbers, dates, English mixed into Nepali, long paragraphs, and text chunk boundaries.
-- Compare voice samples on a Samsung Galaxy A23 for naturalness, intelligibility, latency, memory use, and battery impact.
+- Test conjuncts, मात्रा, punctuation, numbers, dates, English mixed into Nepali, long paragraphs, and text chunk boundaries.
+- Test on a Samsung Galaxy A23 for naturalness, intelligibility, latency, memory use, and battery impact.
 - Do not label voices male/female until the actual samples have been listened to and verified.
+
+## Build automation
+
+The GitHub Actions workflow now builds on pushes to both `main` and `nepali-tts-v2`. Artifacts are named with the branch name so V1 and V2 builds are not confused.
 
 ## Current status
 
 - V2 branch created from the known-good V1 main branch.
-- V1 main branch is not modified.
-- This file records the verified technical route; it is not a claim that the V2 engine or APK is already built.
+- This plan is committed on V2.
+- Chitwan model and Sherpa-ONNX's published Android TTS Engine path are confirmed by upstream documentation.
+- V2 has not yet integrated the engine or produced a new V2 APK. Build success will be reported only after an actual build and test.
