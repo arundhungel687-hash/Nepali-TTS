@@ -168,3 +168,20 @@ A source-level review of the upstream `SherpaOnnxTtsEngine` implementation ident
 - The upstream TTS app manifest registers `TextToSpeechService` and the `CHECK_TTS_DATA` / `INSTALL_TTS_DATA` activities. V2 must adapt these registration and voice-data flows to the custom `com.nepalitts.app` package, not copy upstream package authorities or application IDs.
 
 This review is an implementation design checkpoint, not a code integration or APK build. No service, native runtime, or model installer has yet been committed to V2.
+
+
+## Detailed upstream TTS API review — 2026-12-18
+
+Reviewed the current upstream `TtsService.kt`, `TtsEngine.kt` and `Tts.kt` source files directly. This confirms the implementation shape and prevents a misleading partial integration:
+
+1. `OfflineTts` supports both asset-backed and file-backed native initialization. Its constructor calls `newFromFile(config)` when `assetManager` is null, and exposes `sampleRate()`, `numSpeakers()`, `lang()`, callback generation, and `free()`. For downloaded models, V2 should construct explicit `OfflineTtsConfig` / `OfflineTtsModelConfig` file paths rather than use the upstream asset-only helper unchanged.
+2. The upstream helper `getOfflineTtsConfig(modelDir, modelName, ...) builds VITS paths as `$modelDir/$modelName` and `$modelDir/tokens.txt`. This helper is convenient for assets but its generated paths must be checked before using it for absolute app-private directories; direct config construction is less ambiguous.
+3. The TTS service starts synthesis with PCM 16-bit mono and `tts.sampleRate()`. It chunks generated PCM bytes by `callback.maxBufferSize`. V2 must check both its own cancellation flag and the Boolean return from `callback.audioAvailable(samples, offset, bytesToWrite)` before continuing; a cancelled request must make the Sherpa generation callback return 0.
+4. The upstream implementation calls `callback.done()` after generation and its blank-text fast path. V2 needs one well-defined terminal callback path so `done()` and `error()` are not both sent, and `onStop() can safely cancel without an invalid late callback.
+5. `TtsEngine.phonemize(text)` obtains the phonemizer voice from `tts.lang()` and throws if phonemization fails. The model's actual `lang()` value must be logged and checked against Nepali for both model variants. Do not hardcode a phonemizer locale without confirming the model metadata.
+6. The upstream manifest registers a `TextToSpeechService` plus `GET_SAMPLE_TEXT`, `CHECK_TTS_DATA` and `INSTALL_TTS_DATA` activities, and TTS service metadata XML. V2's current manifest has none of these: it is only an Activity wrapper that calls an already-installed third-party eSpeak engine. Therefore it is not currently selectable as a standalone Android system TTS engine.
+7. Upstream service supports languages by comparing Android language strings to model language codes. The Nepali engine must explicitly expose the correct Android language code `ne` and locale `ne-NP` consistently in `onIsLanguageAvailable`, `onLoadLanguage`, `onGetLanguage` and `onGetVoices`.
+
+The current app's `MainActivity.kt` still creates `TextToSpeech(this, this, "com.redzoc.ramees.tts.espeak")` and routes app-button speech to that external engine. This is useful as a V1 diagnostic/test screen but is not the target V2 architecture. The V2 work must replace that dependency with the app's own registered service; it must not silently require the user to install eSpeak or alter the phone's IBM Eloquence default.
+
+This source review is committed as a design checkpoint only. No Android service or model loader was added in this commit.
