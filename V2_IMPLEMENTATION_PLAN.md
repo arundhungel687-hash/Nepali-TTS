@@ -154,3 +154,17 @@ Evidence reviewed:
 - https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-google-medium.html
 
 Implementation impact: the engine configuration must support switching between two independently configured OfflineTts model instances (or safely recreate the active instance when the selected voice family changes). Do not assume the existing single-model TtsEngine globals are sufficient. Model archives must be downloaded/installed once, verified by checksum/file presence, and loaded from app-private storage so synthesis itself works without network.
+
+## Source-level integration review — 2026-12-18 (follow-up)
+
+A source-level review of the upstream `SherpaOnnxTtsEngine` implementation identified several concrete adaptation requirements:
+
+- The upstream `TtsEngine` is a process-wide singleton with one `OfflineTts?` instance and one set of model-path fields. It is not already a dual-model voice manager. V2 must own two model configurations (Chitwan and Google) and serialize model switching/synthesis safely; the selected Google speaker ID must be kept separate from the Chitwan speaker ID.
+- The upstream engine's example configuration initializes its model paths to `null` and demonstrates asset-backed initialization. V2's models are large downloads, so the custom implementation must use the file-backed `OfflineTts(config=...)` constructor and explicit absolute paths under app-private storage. The `OfflineTts` API also exposes `free()`, so model switching must release the previous native instance only when no synthesis is still using it.
+- Piper phonemization is initialized through `piperPhonemizeInitialize(context)`; phonemizer language is obtained from the active model. V2 must verify the Nepali voice code resolves correctly for both models and handle phonemization failures as a synthesis error rather than crashing the TTS service.
+- The upstream callback-based generation API accepts an integer callback result (documented in source as 1=continue, 0=stop). The upstream service currently always returns 1 and ignores `SynthesisCallback.audioAvailable()` results. V2 cancellation must be checked inside the audio callback, return 0 immediately when stopped, and check the Android callback result before sending more audio.
+- `TtsService.onStop()` is empty upstream. V2 needs a thread-safe active-synthesis cancellation signal, correctly scoped per request, and must avoid racing `callback.done()` / `callback.error()` against a cancelled request. This lifecycle needs Android API/device testing.
+- The upstream app source contains its own Sherpa JNI wrapper (`Tts.kt`) and ships native libraries under `app/src/main/jniLibs`. The separately inspected JitPack Android AAR is an alternative packaging route, not something to blindly add on top of upstream JNI files. Before integration, choose exactly one runtime packaging route and verify the final APK contains the required ARM64 libraries without duplicate native symbols or excessive size.
+- The upstream TTS app manifest registers `TextToSpeechService` and the `CHECK_TTS_DATA` / `INSTALL_TTS_DATA` activities. V2 must adapt these registration and voice-data flows to the custom `com.nepalitts.app` package, not copy upstream package authorities or application IDs.
+
+This review is an implementation design checkpoint, not a code integration or APK build. No service, native runtime, or model installer has yet been committed to V2.
