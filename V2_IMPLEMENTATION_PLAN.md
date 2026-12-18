@@ -241,3 +241,24 @@ A July 2026 upstream issue reported that direct Hugging Face paths for some conv
 ## Current implementation status after this review
 
 This is still a design and source-validation checkpoint. No system TTS service, installer, or dual-model voice manager has been committed yet. The next code milestone is to integrate a complete file-backed Sherpa engine with a cancellation-safe Android `TextToSpeechService`, then run CI and inspect the manifest/DEX/native libraries. Device-level TalkBack and audio tests remain mandatory before the APK is offered as ready.
+
+
+## First Android system-service implementation committed — 2026-12-18
+
+A first implementation slice has now been added to the V2 branch:
+
+- `NepaliTtsService.kt` extends Android `TextToSpeechService`, registers the Nepali language, exposes Chitwan and Google voice names, loads the selected local model, performs Piper phonemization, and streams Sherpa-generated PCM16 audio through Android's synthesis callback.
+- Request cancellation uses an `AtomicBoolean` owned by the active synthesis request. `onStop()` sets that flag; the Sherpa generation callback checks it before and during every audio buffer and returns 0 to stop generation. The service also checks the Boolean result of `audioAvailable()`.
+- `NepaliTtsEngine.kt` provides file-backed VITS model loading from app-private `filesDir/voices/<voice>`, keeps separate native model instances for Chitwan and Google, and exposes Google speaker IDs 0–17.
+- `res/xml/tts_engine.xml` and the app manifest now register the Android TTS service and engine configuration action.
+- `CheckVoiceData.kt` and the manifest's `CHECK_TTS_DATA` activity report which of the two voice models are installed.
+
+Commits in this implementation slice:
+- `faf11e0` — file-backed Sherpa engine manager.
+- `f4179be` — cancellation-aware Android TextToSpeechService.
+- `6c0ffdf` — TTS engine metadata.
+- `591374a` — manifest service and configuration registration.
+- `328e823` — voice-data integrity activity.
+- `f73ec9c` — register voice-data check activity.
+
+Important limitations: this is an initial source integration, not a release-ready app. The model downloader/extractor and accessible voice-selection UI are not implemented yet. The current launcher Activity still contains the old external-eSpeak diagnostic path. No CI build has yet been observed for these commits, so Kotlin/Gradle compatibility is unverified. In particular, the Android service callback lifecycle, Piper phonemizer initialization, file-backed model inference, and cancellation behavior still require compilation and device tests. Do not distribute this APK as ready.
