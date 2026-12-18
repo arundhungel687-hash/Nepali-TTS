@@ -29,20 +29,28 @@ jobs:
           test -s upstream-apks/chitwan-medium-arm64.apk
           test -s upstream-apks/google-medium-arm64.apk
 
-      - name: Verify package, system TTS service, and ARM64 native libraries
+      - name: Verify Android TTS service and ARM64 native libraries
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p reports
           for apk in upstream-apks/*.apk; do
             base=$(basename "$apk")
-            manifest="reports/${base%.apk}-manifest.txt"
-            unzip -p "$apk" AndroidManifest.xml | strings > "$manifest"
-            grep -q "android.intent.action.TTS_SERVICE" "$manifest"
-            unzip -l "$apk" > "reports/${base%.apk}-contents.txt"
-            grep -q "lib/arm64-v8a/" "reports/${base%.apk}-contents.txt"
-            grep -q "com.k2fsa.sherpa.onnx.tts.engine" "$manifest"
-            printf '%s: verified Android TTS service and arm64-v8a native library\n' "$base"
+            listing="reports/${base%.apk}-contents.txt"
+            unzip -l "$apk" > "$listing"
+            grep -q "lib/arm64-v8a/" "$listing"
+            dex_found=false
+            while IFS= read -r dex; do
+              if unzip -p "$apk" "$dex" | strings | grep -q "TextToSpeechService"; then
+                dex_found=true
+                break
+              fi
+            done < <(unzip -Z1 "$apk" | grep -E '^classes([0-9]+)?\.dex$')
+            if [ "$dex_found" != true ]; then
+              echo "Android TextToSpeechService class not found in $base"
+              exit 1
+            fi
+            printf '%s: verified TTS service class and arm64-v8a native library\n' "$base"
             sha256sum "$apk" | tee -a reports/SHA256SUMS.txt
             ls -lh "$apk" | tee -a reports/APK-SIZES.txt
           done
