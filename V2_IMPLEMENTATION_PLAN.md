@@ -304,3 +304,22 @@ The custom V2 CI build (run 50273976266, commit 746ccc39eed2b9795b43059ac20a533e
 A source review found the Nepali Piper model locale is ne_NP, while its model JSON specifies the eSpeak phonemizer voice key as ne. The engine was corrected to pass ne explicitly. The Android CHECK_TTS_DATA flow was also tightened to require the ONNX file, tokens, and model JSON metadata before reporting a voice as available.
 
 Next gates: CI compile after these changes; verify archive extraction on-device; install and load both voices; listen to samples; test TalkBack cancellation and focus on Galaxy A23.
+
+
+## Latest source and CI review — 2026-12-18 (Builds 78–81)
+
+- Build #78 succeeded after requiring the ONNX model, tokens, and JSON metadata to all be present before a voice is reported as installed.
+- Build #79 succeeded after changing the Google 18-speaker model label to a neutral multi-speaker label. Speaker gender labels still require listening verification.
+- Build #79 APK was downloaded for structural inspection. It contains the TTS metadata resource, DEX classes, and Sherpa-ONNX/Piper native libraries for arm64-v8a, armeabi-v7a, and x86_64. APK size is approximately 129 MB. This remains structural validation only.
+- Installer replacement now stages the new model and preserves the prior installed model as a backup until the replacement passes file/checksum validation.
+- Synthesis callback chunk sizes are now rounded down to an even byte count so PCM16 audio is not split between the two bytes of a sample.
+- Builds #80 and #81 were triggered for these latest changes and are still running at the time of this note.
+
+Remaining release blockers:
+1. CI success does not prove the downloaded model initializes in the native runtime or produces audible Nepali speech.
+2. Verify model archive extraction, JSON sidecar paths, and phonemizer initialization on a real ARM64 Android device.
+3. Verify TalkBack can interrupt speech and regain focus promptly; the companion app's preview Stop button is not by itself proof that TalkBack's system-engine cancellation works.
+4. Test Chitwan and Google speaker samples before presenting confirmed male/female labels.
+5. Test install, offline synthesis, long text, language switching, audio cancellation, and memory/battery use on the user's Samsung Galaxy A23.
+
+Do not publish the current APK as release-ready until these device-level gates pass.
