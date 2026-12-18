@@ -28,7 +28,14 @@ class CheckVoiceData : Activity() {
         finish()
     }
 
-    private fun hasModel(root: File, modelName: String): Boolean =
-        root.exists() && root.walkTopDown().any { it.isFile && it.name == modelName } &&
-            root.walkTopDown().any { it.isFile && it.name == "tokens.txt" }
+    private fun hasModel(root: File, modelName: String): Boolean {
+        if (!root.isDirectory) return false
+        val files = root.walkTopDown().filter { it.isFile }.toList()
+        val model = files.firstOrNull { it.name == modelName }
+        val tokens = files.firstOrNull { it.name == "tokens.txt" }
+        val metadata = files.firstOrNull { it.name == "$modelName.json" }
+        return model != null && model.length() > 0 &&
+            tokens != null && tokens.length() > 0 &&
+            metadata != null && metadata.length() > 0
+    }
 }
