@@ -204,7 +204,21 @@ object NepaliModelInstaller {
                             else -> null
                         } ?: continue
                         val output = File(destination, outputName)
-                        FileOutputStream(output).use { tar.copyTo(it) }
+                        FileOutputStream(output).use { stream ->
+                            // Copy only this TAR entry. copyTo() would continue
+                            // through later entries and corrupt the extracted ONNX file.
+                            var remaining = entry.size
+                            val buffer = ByteArray(64 * 1024)
+                            while (remaining > 0L) {
+                                val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                if (count < 0) {
+                                    throw java.io.IOException("Archive entry अपूरो छ: " + outputName)
+                                }
+                                stream.write(buffer, 0, count)
+                                remaining -= count.toLong()
+                            }
+                            stream.fd.sync()
+                        }
                     }
                 }
             }
