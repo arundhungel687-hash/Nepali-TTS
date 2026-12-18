@@ -116,9 +116,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { installVoiceModel(NepaliModelInstaller.CHITWAN) }
         }
         val installGoogleButton = Button(this).apply {
-            text = "महिला आवाज स्थापना गर्नुहोस्"
+            text = "Google बहुवक्ता आवाज स्थापना गर्नुहोस्"
             textSize = 18f
-            contentDescription = "Google नेपाली महिला आवाज डाउनलोड र स्थापना गर्नुहोस्"
+            contentDescription = "Google का नेपाली बहुवक्ता आवाजहरू डाउनलोड र स्थापना गर्नुहोस्"
             setOnClickListener { installVoiceModel(NepaliModelInstaller.GOOGLE) }
         }
         val maleVoiceButton = Button(this).apply {
@@ -135,15 +135,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         val femaleVoiceButton = Button(this).apply {
-            text = "महिला आवाज चयन गर्नुहोस्"
+            text = "Google आवाज चयन गर्नुहोस्"
             textSize = 18f
             setOnClickListener {
                 if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_GOOGLE)) {
-                    announce("Google नेपाली महिला आवाज पहिले स्थापना गर्नुहोस्।")
+                    announce("Google नेपाली आवाज पहिले स्थापना गर्नुहोस्।")
                 } else {
                     NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
                     restartNepaliEngine()
-                    announce("Google नेपाली महिला आवाज चयन गरियो।")
+                    announce("Google नेपाली आवाज चयन गरियो।")
                 }
             }
         }
