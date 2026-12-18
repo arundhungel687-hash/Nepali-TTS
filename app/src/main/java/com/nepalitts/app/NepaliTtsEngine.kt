@@ -33,6 +33,18 @@ internal object NepaliTtsEngine {
         }
     }
 
+    fun isAvailable(appContext: Context, model: String): Boolean {
+        val base = File(appContext.filesDir, "voices/$model")
+        val onnxName = if (model == VOICE_CHITWAN)
+            "ne_NP-chitwan-medium.onnx" else "ne_NP-google-medium.onnx"
+        val onnx = findFile(base, onnxName)
+        val tokens = findFile(base, "tokens.txt")
+        val metadata = findFile(base, "$onnxName.json")
+        return onnx?.isFile == true && onnx.length() > 0 &&
+            tokens?.isFile == true && tokens.length() > 0 &&
+            metadata?.isFile == true && metadata.length() > 0
+    }
+
     fun get(model: String): OfflineTts = synchronized(lock) {
         engines[model]?.let { return@synchronized it }
         val base = File(context!!.filesDir, "voices/$model")
