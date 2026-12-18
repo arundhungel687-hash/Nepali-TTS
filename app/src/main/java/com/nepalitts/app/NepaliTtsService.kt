@@ -1,0 +1,138 @@
+package com.nepalitts.app
+
+import android.media.AudioFormat
+import android.speech.tts.SynthesisCallback
+import android.speech.tts.SynthesisRequest
+import android.speech.tts.TextToSpeech
+import android.speech.tts.TextToSpeechService
+import android.speech.tts.Voice
+import android.util.Log
+import com.k2fsa.sherpa.onnx.GenerationConfig
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Android system TTS endpoint used by TalkBack and other Android apps.
+ * Cancellation is request-scoped and checked between every PCM buffer.
+ */
+class NepaliTtsService : TextToSpeechService() {
+    private val activeRequest = AtomicReference<AtomicBoolean?>(null)
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { NepaliTtsEngine.initialize(applicationContext) }
+            .onFailure { Log.e(TAG, "TTS runtime initialization failed", it) }
+    }
+
+    override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
+        return if (lang.equals("ne", true) || lang.equals("nep", true)) {
+            if (country.isNullOrBlank() || country.equals("NP", true)) TextToSpeech.LANG_COUNTRY_AVAILABLE
+            else TextToSpeech.LANG_AVAILABLE
+        } else TextToSpeech.LANG_NOT_SUPPORTED
+    }
+
+    override fun onLoadLanguage(lang: String?, country: String?, variant: String?): Int {
+        val availability = onIsLanguageAvailable(lang, country, variant)
+        if (availability == TextToSpeech.LANG_NOT_SUPPORTED) return availability
+        return try {
+            NepaliTtsEngine.initialize(applicationContext)
+            NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
+            availability
+        } catch (error: Throwable) {
+            Log.e(TAG, "Nepali voice is not installed", error)
+            TextToSpeech.LANG_MISSING_DATA
+        }
+    }
+
+    override fun onGetLanguage(): Array<String> = arrayOf("ne", "NP", "")
+
+    override fun onGetVoices(): List<Voice> = listOf(
+        Voice("ne-NP-chitwan", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()),
+        Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet())
+    )
+
+    override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String =
+        if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_GOOGLE) "ne-NP-google" else "ne-NP-chitwan"
+
+    override fun onStop() {
+        activeRequest.get()?.set(true)
+    }
+
+    override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
+        if (request == null || callback == null) return
+        val cancelled = AtomicBoolean(false)
+        activeRequest.getAndSet(cancelled)?.set(true)
+        var terminalSent = false
+        try {
+            val availability = onIsLanguageAvailable(request.language, request.country, request.variant)
+            if (availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                callback.error()
+                terminalSent = true
+                return
+            }
+            if (cancelled.get()) return
+
+            NepaliTtsEngine.initialize(applicationContext)
+            val voice = NepaliTtsEngine.selectedVoice
+            val tts = NepaliTtsEngine.get(voice)
+            val text = request.charSequenceText?.toString().orEmpty()
+            if (text.isBlank()) {
+                callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+                if (!cancelled.get()) callback.done()
+                terminalSent = true
+                return
+            }
+
+            val rate = runCatching { request.speechRate }.getOrDefault(100)
+            val speed = (rate / 100.0f).coerceIn(0.5f, 2.0f)
+            val speaker = if (voice == NepaliTtsEngine.VOICE_GOOGLE)
+                NepaliTtsEngine.googleSpeakerId.coerceIn(0, 17) else 0
+            val phonemes = NepaliTtsEngine.phonemes(tts, text)
+            if (cancelled.get()) return
+
+            callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+            val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
+            tts.generateWithConfigAndCallback("", generation) { samples ->
+                if (cancelled.get()) return@generateWithConfigAndCallback 0
+                val bytes = FloatArrayToPcm16.convert(samples)
+                var offset = 0
+                while (offset < bytes.size && !cancelled.get()) {
+                    val count = minOf(callback.maxBufferSize, bytes.size - offset)
+                    if (count <= 0 || !callback.audioAvailable(bytes, offset, count)) {
+                        cancelled.set(true)
+                        break
+                    }
+                    offset += count
+                }
+                if (cancelled.get()) 0 else 1
+            }
+            if (!cancelled.get()) {
+                callback.done()
+                terminalSent = true
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "Synthesis failed", error)
+            if (!cancelled.get() && !terminalSent) {
+                runCatching { callback.error() }
+                terminalSent = true
+            }
+        } finally {
+            activeRequest.compareAndSet(cancelled, null)
+        }
+    }
+
+    private object FloatArrayToPcm16 {
+        fun convert(samples: FloatArray): ByteArray {
+            val bytes = ByteArray(samples.size * 2)
+            for (i in samples.indices) {
+                val value = (samples[i].coerceIn(-1f, 1f) * 32767f).toInt()
+                bytes[i * 2] = value.toByte()
+                bytes[i * 2 + 1] = (value shr 8).toByte()
+            }
+            return bytes
+        }
+    }
+
+    companion object { private const val TAG = "NepaliTtsService" }
+}
