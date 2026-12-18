@@ -201,6 +201,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread { showStatus(message) }
                 }
                 runOnUiThread {
+                    NepaliTtsEngine.selectedVoice = model.id
                     restartNepaliEngine()
                     announce("नेपाली आवाज सफलतापूर्वक स्थापना भयो। अब यो आवाज अफलाइन चलाउन सकिन्छ।")
                 }
@@ -285,15 +286,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (result == TextToSpeech.SUCCESS) return true
         }
 
-        val candidates = listOf(
-            Locale.forLanguageTag("ne-NP"),
-            Locale("ne", "NP"),
-            Locale("ne")
-        )
-        for (locale in candidates) {
-            val result = engine.setLanguage(locale)
-            if (result >= TextToSpeech.LANG_AVAILABLE) return true
-        }
+        // Do not report success merely because the engine recognizes Nepali;
+        // the actual offline model must be installed before this is ready.
         return false
     }
 
