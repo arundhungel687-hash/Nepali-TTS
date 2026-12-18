@@ -37,6 +37,7 @@
             android:name=".NepaliTtsService"
             android:enabled="true"
             android:exported="true"
+            android:permission="android.permission.BIND_TEXT_SERVICE"
             android:label="नेपाली TTS">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
