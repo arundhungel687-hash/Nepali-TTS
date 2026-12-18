@@ -99,7 +99,7 @@ class NepaliTtsService : TextToSpeechService() {
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get()) {
                     val count = minOf(callback.maxBufferSize, bytes.size - offset)
-                    if (count <= 0 || !callback.audioAvailable(bytes, offset, count)) {
+                    if (count <= 0 || callback.audioAvailable(bytes, offset, count) != TextToSpeech.SUCCESS) {
                         cancelled.set(true)
                         break
                     }
