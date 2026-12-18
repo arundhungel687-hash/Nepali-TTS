@@ -47,8 +47,10 @@ object NepaliModelInstaller {
         val dir = File(context.filesDir, "voices/${model.id}")
         val onnx = File(dir, model.modelFile)
         val tokens = File(dir, "tokens.txt")
+        val metadata = File(dir, model.modelFile + ".json")
         return onnx.isFile && onnx.length() == model.modelBytes &&
-            md5(onnx) == model.modelMd5 && tokens.isFile && tokens.length() > 0
+            md5(onnx) == model.modelMd5 && tokens.isFile && tokens.length() > 0 &&
+            metadata.isFile && metadata.length() > 0
     }
 
     fun install(context: Context, model: Model, progress: (String) -> Unit) {
