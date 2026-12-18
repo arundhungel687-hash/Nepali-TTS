@@ -273,10 +273,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun findNepaliVoice(): Boolean {
         val engine = tts ?: return false
         val voices = engine.voices.orEmpty()
-        val nepaliVoice = voices.firstOrNull {
-            val code = it.locale.language.lowercase(Locale.ROOT)
-            code == "ne" || code == "nep"
-        }
+        val desiredVoiceName = if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_GOOGLE)
+            "ne-NP-google" else "ne-NP-chitwan"
+        val nepaliVoice = voices.firstOrNull { it.name == desiredVoiceName }
+            ?: voices.firstOrNull {
+                val code = it.locale.language.lowercase(Locale.ROOT)
+                code == "ne" || code == "nep"
+            }
         if (nepaliVoice != null) {
             val result = engine.setVoice(nepaliVoice)
             if (result == TextToSpeech.SUCCESS) return true
