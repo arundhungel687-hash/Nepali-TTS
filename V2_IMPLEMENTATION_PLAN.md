@@ -134,3 +134,23 @@ References inspected:
 Important unresolved integration gate: the upstream TTS service source currently implements an empty `onStop()` and does not check the return value from `SynthesisCallback.audioAvailable()`. The custom V2 service must add per-synthesis cancellation and stop forwarding generated audio after cancellation. Do not copy that method unchanged.
 
 No application runtime dependency or service has been committed by this inspection-only step. The next implementation change must include the Android runtime artifact, Piper phonemizer, complete TTS service and voice-data activities, a Chitwan model loader/installer, service metadata, and cancellation handling together; then CI must verify the APK's manifest, DEX, and ABI libraries.
+
+## Dual-voice Nepali model decision — 2026-12-18
+
+A fresh comparison of the currently listed Nepali Piper models resolves the earlier gender uncertainty:
+
+- **Chitwan medium** is listed as a single male voice (gender estimate based on sample pitch), 22,050 Hz. This is the preferred male option.
+- **Google medium** is listed as an 18-speaker female voice set (gender estimate based on sample pitch), 22,050 Hz. This is the preferred female option. The 18 speaker IDs are 0–17; expose them as selectable female voice variants only after listening and device testing.
+- Both are official Piper models from rhasspy/piper-voices and are MIT-licensed according to the model catalogue. The gender labels are catalogue estimates from sample pitch, not verified speaker self-identification.
+- The community Seto Bagh model lists 18 mixed male/female speakers, but is from a different publisher and uses the OpenRAIL license. It is not selected for the first V2 release; licensing and technical compatibility would need separate review.
+
+This means V2 should integrate **both official Chitwan and Google medium models** rather than expect the Google model alone to provide male and female voices. Both models must be installed locally for offline operation. The app should expose a simple Male / Female selection, with one male Chitwan voice and selectable Google female variants, while retaining the existing TalkBack stop/cancel acceptance test.
+
+Evidence reviewed:
+- https://piperhub.org/model/chitwan-nepali-np-medium/
+- https://piperhub.org/model/google-nepali-np-medium/
+- https://piperhub.org/voices/language/ne/
+- https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-chitwan-medium.html
+- https://k2-fsa.github.io/sherpa/onnx/tts/all/Nepali/vits-piper-ne_NP-google-medium.html
+
+Implementation impact: the engine configuration must support switching between two independently configured OfflineTts model instances (or safely recreate the active instance when the selected voice family changes). Do not assume the existing single-model TtsEngine globals are sufficient. Model archives must be downloaded/installed once, verified by checksum/file presence, and loaded from app-private storage so synthesis itself works without network.
