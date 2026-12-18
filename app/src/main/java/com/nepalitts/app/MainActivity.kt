@@ -16,6 +16,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -25,6 +26,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var nepaliReady = false
     private var engineReady = false
+    // Prevent two large model downloads from writing to the same voice folder.
+    private val modelInstallInProgress = AtomicBoolean(false)
 
     // Give TalkBack priority as soon as the user swipes to an accessible control.
     // This prevents app speech from masking the screen reader's announcement.
@@ -202,6 +205,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun installVoiceModel(model: NepaliModelInstaller.Model) {
+        if (!modelInstallInProgress.compareAndSet(false, true)) {
+            announce("अर्को नेपाली आवाज स्थापना हुँदैछ। कृपया त्यो पूरा भएपछि मात्र फेरि प्रयास गर्नुहोस्।")
+            return
+        }
         announce("नेपाली आवाज डाउनलोड सुरु हुँदैछ। डाउनलोड पूरा नभएसम्म एप बन्द नगर्नुहोस्।")
         Thread {
             try {
@@ -217,6 +224,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     announce("नेपाली आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि"))
                 }
+            } finally {
+                modelInstallInProgress.set(false)
             }
         }.start()
     }
