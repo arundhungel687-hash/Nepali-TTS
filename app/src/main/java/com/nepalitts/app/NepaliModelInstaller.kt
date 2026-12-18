@@ -1,0 +1,164 @@
+package com.nepalitts.app
+
+import android.content.Context
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Downloads and installs one official Sherpa-ONNX Nepali Piper model at a time.
+ * Only the ONNX file, its JSON metadata, and tokens.txt are extracted.
+ */
+object NepaliModelInstaller {
+    data class Model(
+        val id: String,
+        val archiveUrl: String,
+        val archiveBytes: Long,
+        val modelFile: String,
+        val modelBytes: Long,
+        val modelMd5: String
+    )
+
+    val CHITWAN = Model(
+        "chitwan",
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-chitwan-medium.tar.bz2",
+        67213467L,
+        "ne_NP-chitwan-medium.onnx",
+        63221984L,
+        "be7be4a128aa3d0f12514dd31cd0742b"
+    )
+    val GOOGLE = Model(
+        "google",
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-google-medium.tar.bz2",
+        80242801L,
+        "ne_NP-google-medium.onnx",
+        76786611L,
+        "f358cf460cf4aeff392666ef975cd458"
+    )
+
+    fun isInstalled(context: Context, model: Model): Boolean {
+        val dir = File(context.filesDir, "voices/${model.id}")
+        val onnx = File(dir, model.modelFile)
+        val tokens = File(dir, "tokens.txt")
+        return onnx.isFile && onnx.length() == model.modelBytes &&
+            md5(onnx) == model.modelMd5 && tokens.isFile && tokens.length() > 0
+    }
+
+    fun install(context: Context, model: Model, progress: (String) -> Unit) {
+        val root = File(context.filesDir, "voices")
+        check(root.exists() || root.mkdirs()) { "फोनको भण्डारणमा voice folder बनाउन सकिएन" }
+        val work = File(context.cacheDir, "nepali-model-${model.id}")
+        deleteRecursively(work)
+        check(work.mkdirs()) { "अस्थायी folder बनाउन सकिएन" }
+        val archive = File(work, "model.tar.bz2")
+        val staging = File(work, "extracted")
+        check(staging.mkdirs()) { "मोडेल निकाल्ने folder बनाउन सकिएन" }
+
+        try {
+            progress("डाउनलोड सुरु हुँदैछ")
+            download(model, archive, progress)
+            progress("मोडेल फाइलहरू जाँच हुँदैछन्")
+            extractRequiredFiles(archive, staging, model)
+            val onnx = File(staging, model.modelFile)
+            val tokens = File(staging, "tokens.txt")
+            val metadata = File(staging, model.modelFile + ".json")
+            check(onnx.isFile && onnx.length() == model.modelBytes) { "ONNX मोडेलको आकार मिलेन" }
+            check(md5(onnx) == model.modelMd5) { "ONNX मोडेलको checksum मिलेन" }
+            check(tokens.isFile && tokens.length() > 0) { "tokens.txt फाइल भेटिएन" }
+            check(metadata.isFile && metadata.length() > 0) { "मोडेल metadata भेटिएन" }
+
+            progress("मोडेल फोनमा सुरक्षित हुँदैछ")
+            val target = File(root, model.id)
+            deleteRecursively(target)
+            check(staging.renameTo(target)) { "मोडेललाई स्थायी भण्डारणमा सार्न सकिएन" }
+            check(isInstalled(context, model)) { "स्थापना जाँच सफल भएन" }
+            progress("स्थापना सफल भयो")
+        } finally {
+            deleteRecursively(work)
+        }
+    }
+
+    private fun download(model: Model, destination: File, progress: (String) -> Unit) {
+        val connection = (URL(model.archiveUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30000
+            readTimeout = 60000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            val code = connection.responseCode
+            check(code in 200..299) { "मोडेल डाउनलोड गर्दा HTTP त्रुटि: $code" }
+            val declared = connection.contentLengthLong
+            if (declared > 0) check(declared == model.archiveBytes) { "डाउनलोड फाइलको आकार अपेक्षाभन्दा फरक छ" }
+            connection.inputStream.use { input ->
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= model.archiveBytes) { "डाउनलोड फाइल अपेक्षाभन्दा ठूलो भयो" }
+                        output.write(buffer, 0, count)
+                        val percent = (total * 100 / model.archiveBytes).toInt()
+                        progress("डाउनलोड हुँदैछ: $percent प्रतिशत")
+                    }
+                    output.fd.sync()
+                    check(total == model.archiveBytes) { "डाउनलोड अपूरो भयो" }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun extractRequiredFiles(archive: File, destination: File, model: Model) {
+        var foundModel = false
+        var foundTokens = false
+        var foundMetadata = false
+        FileInputStream(archive).use { fileInput ->
+            BZip2CompressorInputStream(BufferedInputStream(fileInput)).use { bz ->
+                TarArchiveInputStream(bz).use { tar ->
+                    while (true) {
+                        val entry = tar.nextTarEntry ?: break
+                        if (!entry.isFile) continue
+                        val name = entry.name.substringAfterLast('/')
+                        val outputName = when (name) {
+                            model.modelFile -> { foundModel = true; model.modelFile }
+                            "tokens.txt" -> { foundTokens = true; "tokens.txt" }
+                            model.modelFile + ".json" -> { foundMetadata = true; model.modelFile + ".json" }
+                            else -> null
+                        } ?: continue
+                        val output = File(destination, outputName)
+                        FileOutputStream(output).use { tar.copyTo(it) }
+                    }
+                }
+            }
+        }
+        check(foundModel && foundTokens && foundMetadata) { "आवश्यक मोडेल फाइलहरू archive मा भेटिएनन्" }
+    }
+
+    private fun md5(file: File): String {
+        val digest = MessageDigest.getInstance("MD5")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun deleteRecursively(file: File) {
+        if (file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
+        file.delete()
+    }
+}
