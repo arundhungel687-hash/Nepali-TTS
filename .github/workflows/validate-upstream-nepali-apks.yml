@@ -15,9 +15,6 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-
       - name: Download official Sherpa-ONNX Nepali engine APKs
         shell: bash
         run: |
@@ -40,7 +37,7 @@ jobs:
           for apk in upstream-apks/*.apk; do
             base=$(basename "$apk")
             manifest="reports/${base%.apk}-manifest.txt"
-            apkanalyzer manifest print "$apk" > "$manifest"
+            unzip -p "$apk" AndroidManifest.xml | strings > "$manifest"
             grep -q "android.intent.action.TTS_SERVICE" "$manifest"
             unzip -l "$apk" > "reports/${base%.apk}-contents.txt"
             grep -q "lib/arm64-v8a/" "reports/${base%.apk}-contents.txt"
