@@ -114,3 +114,23 @@ The first validation attempt used an unreliable text extraction of Android's bin
 ## Current build distinction
 
 The repository's ordinary `Build Nepali TTS APK` workflow still builds the existing lightweight Activity wrapper. A successful CI build of that wrapper is not evidence that the Sherpa-ONNX engine is integrated. The full upstream engine requires its native runtime to be compiled for Android and packaged with the Kotlin engine, resources, phonemizer, and selected model. The next implementation must target that full build pipeline, not just repeat the wrapper build.
+
+
+## Android runtime dependency verification — 2026-12-18 (follow-up)
+
+Further inspection of the current upstream Sherpa-ONNX Android Java demo and JVM API documentation identified the Android runtime artifact separately from the plain JVM API:
+
+- Android runtime/AAR dependency used by the upstream Android Java demo: `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4` (JitPack).
+- The `sherpa-onnx-jvm` artifact alone is not sufficient for Android; the JVM API documentation explicitly states that platform native libraries are also required.
+- The upstream TTS engine app currently declares Piper phonemizer `com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1` and uses JitPack.
+- The current repository already uses AGP 8.7.3, which matches the upstream Android Java demo's AGP 8.7.3; the TTS Engine UI module uses older AGP 8.2.0/Kotlin 1.9.0 and Compose dependencies, so its UI should not be copied wholesale into this app.
+
+References inspected:
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxJavaDemo/app/build.gradle
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxJavaDemo/settings.gradle
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxTtsEngine/app/build.gradle.kts
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/sherpa-onnx/java-api/README.md
+
+Important unresolved integration gate: the upstream TTS service source currently implements an empty `onStop()` and does not check the return value from `SynthesisCallback.audioAvailable()`. The custom V2 service must add per-synthesis cancellation and stop forwarding generated audio after cancellation. Do not copy that method unchanged.
+
+No application runtime dependency or service has been committed by this inspection-only step. The next implementation change must include the Android runtime artifact, Piper phonemizer, complete TTS service and voice-data activities, a Chitwan model loader/installer, service metadata, and cancellation handling together; then CI must verify the APK's manifest, DEX, and ABI libraries.
