@@ -116,9 +116,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { installVoiceModel(NepaliModelInstaller.CHITWAN) }
         }
         val installGoogleButton = Button(this).apply {
-            text = "Google बहुवक्ता आवाज स्थापना गर्नुहोस्"
+            text = "महिला आवाज स्थापना गर्नुहोस्"
             textSize = 18f
-            contentDescription = "Google का नेपाली बहुवक्ता आवाजहरू डाउनलोड र स्थापना गर्नुहोस्"
+            contentDescription = "नेपाली महिला आवाजहरू डाउनलोड र स्थापना गर्नुहोस्"
             setOnClickListener { installVoiceModel(NepaliModelInstaller.GOOGLE) }
         }
         val maleVoiceButton = Button(this).apply {
@@ -135,15 +135,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
         val femaleVoiceButton = Button(this).apply {
-            text = "Google आवाज चयन गर्नुहोस्"
+            text = "महिला आवाज चयन गर्नुहोस्"
             textSize = 18f
             setOnClickListener {
                 if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_GOOGLE)) {
-                    announce("Google नेपाली आवाज पहिले स्थापना गर्नुहोस्।")
+                    announce("नेपाली महिला आवाज पहिले स्थापना गर्नुहोस्।")
                 } else {
                     NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
                     restartNepaliEngine()
-                    announce("Google नेपाली आवाज चयन गरियो।")
+                    announce("नेपाली महिला आवाज चयन गरियो।")
                 }
             }
         }
@@ -181,7 +181,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(layout)
 
         try {
-            showStatus("eSpeak NG नेपाली इन्जिन सुरु हुँदैछ।")
+            showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
             tts = TextToSpeech(this, this, nepaliEnginePackage)
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
@@ -276,7 +276,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "हालको इन्जिनको आवाज सूची पढ्न सकिएन"
         }
         val languageState = if (nepaliReady) "नेपाली भाषा उपलब्ध देखियो" else "नेपाली भाषा उपलब्ध देखिएन"
-        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको eSpeak NG इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
+        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको नेपाली TTS इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
     }
 
     private fun findNepaliVoice(): Boolean {
