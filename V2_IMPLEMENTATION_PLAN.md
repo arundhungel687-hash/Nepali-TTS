@@ -290,3 +290,17 @@ The current V2 branch includes these implementation commits:
 - `5d1ec21` free-storage check.
 
 As of this note, Actions runs for the newer commits are still queued/in progress. A successful compile and APK inspection have not yet been confirmed. Model inference and TalkBack cancellation still require real Galaxy A23 device testing. The APK must not be distributed as release-ready before those gates pass.
+
+
+## Build 73 APK inspection and phonemizer correction — 2026-12-18
+
+The custom V2 CI build (run 50273976266, commit 746ccc39eed2b9795b43059ac20a533eca2c7602) completed successfully. Its APK was downloaded and inspected:
+- The custom NepaliTtsService and NepaliTtsEngine classes are present in DEX.
+- Sherpa-ONNX JNI/runtime and Piper phonemizer native libraries are packaged for arm64-v8a, armeabi-v7a, and x86_64.
+- Android TTS engine metadata is packaged.
+- ONNX models are intentionally downloaded by the installer rather than bundled in the APK.
+- This is package-structure validation only; actual model loading, speech, and TalkBack behavior remain untested on a physical phone.
+
+A source review found the Nepali Piper model locale is ne_NP, while its model JSON specifies the eSpeak phonemizer voice key as ne. The engine was corrected to pass ne explicitly. The Android CHECK_TTS_DATA flow was also tightened to require the ONNX file, tokens, and model JSON metadata before reporting a voice as available.
+
+Next gates: CI compile after these changes; verify archive extraction on-device; install and load both voices; listen to samples; test TalkBack cancellation and focus on Galaxy A23.
