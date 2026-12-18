@@ -1,0 +1,60 @@
+name: Validate upstream Nepali TTS engines
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nepali-tts-v2
+    paths:
+      - .github/workflows/validate-upstream-nepali-apks.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Download official Sherpa-ONNX Nepali engine APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upstream-apks
+          curl --fail --location --retry 3 \
+            "https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/2.0.3/sherpa-onnx-2.0.3-arm64-v8a-nep-tts-engine-vits-piper-ne_NP-chitwan-medium.apk" \
+            --output upstream-apks/chitwan-medium-arm64.apk
+          curl --fail --location --retry 3 \
+            "https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/2.0.3/sherpa-onnx-2.0.3-arm64-v8a-nep-tts-engine-vits-piper-ne_NP-google-medium.apk" \
+            --output upstream-apks/google-medium-arm64.apk
+          test -s upstream-apks/chitwan-medium-arm64.apk
+          test -s upstream-apks/google-medium-arm64.apk
+
+      - name: Verify package, system TTS service, and ARM64 native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          for apk in upstream-apks/*.apk; do
+            base=$(basename "$apk")
+            manifest="reports/${base%.apk}-manifest.txt"
+            apkanalyzer manifest print "$apk" > "$manifest"
+            grep -q "android.intent.action.TTS_SERVICE" "$manifest"
+            unzip -l "$apk" > "reports/${base%.apk}-contents.txt"
+            grep -q "lib/arm64-v8a/" "reports/${base%.apk}-contents.txt"
+            grep -q "com.k2fsa.sherpa.onnx.tts.engine" "$manifest"
+            printf '%s: verified Android TTS service and arm64-v8a native library\n' "$base"
+            sha256sum "$apk" | tee -a reports/SHA256SUMS.txt
+            ls -lh "$apk" | tee -a reports/APK-SIZES.txt
+          done
+
+      - name: Upload upstream validation APKs and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: Upstream-Nepali-TTS-test-APKs-not-custom-V2
+          path: |
+            upstream-apks/*.apk
+            reports/*
+          retention-days: 14
