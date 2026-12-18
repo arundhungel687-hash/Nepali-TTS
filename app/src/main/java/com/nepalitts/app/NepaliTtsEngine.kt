@@ -16,17 +16,43 @@ import java.io.File
  */
 internal object NepaliTtsEngine {
     private val lock = Any()
-    private var context: Context? = null
+    @Volatile private var context: Context? = null
     private val engines = mutableMapOf<String, OfflineTts>()
     private var phonemizerReady = false
-    @Volatile var selectedVoice: String = VOICE_CHITWAN
-    @Volatile var googleSpeakerId: Int = 0
+    @Volatile private var selectedVoiceValue: String = VOICE_CHITWAN
+    @Volatile private var googleSpeakerIdValue: Int = 0
+
+    /** Persist voice selection so Android/TalkBack engine restarts keep the user's choice. */
+    var selectedVoice: String
+        get() = selectedVoiceValue
+        set(value) {
+            if (value != VOICE_CHITWAN && value != VOICE_GOOGLE) return
+            selectedVoiceValue = value
+            context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                ?.edit()?.putString(KEY_SELECTED_VOICE, value)?.apply()
+        }
+
+    /** Google model speaker IDs are zero-based; persist the selected female voice variant. */
+    var googleSpeakerId: Int
+        get() = googleSpeakerIdValue
+        set(value) {
+            val safeValue = value.coerceIn(0, 17)
+            googleSpeakerIdValue = safeValue
+            context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                ?.edit()?.putInt(KEY_GOOGLE_SPEAKER, safeValue)?.apply()
+        }
 
     const val VOICE_CHITWAN = "chitwan"
     const val VOICE_GOOGLE = "google"
 
     fun initialize(appContext: Context) = synchronized(lock) {
-        if (context == null) context = appContext.applicationContext
+        if (context == null) {
+            context = appContext.applicationContext
+            val preferences = context!!.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            selectedVoiceValue = preferences.getString(KEY_SELECTED_VOICE, VOICE_CHITWAN)
+                ?.takeIf { it == VOICE_CHITWAN || it == VOICE_GOOGLE } ?: VOICE_CHITWAN
+            googleSpeakerIdValue = preferences.getInt(KEY_GOOGLE_SPEAKER, 0).coerceIn(0, 17)
+        }
         if (!phonemizerReady) {
             piperPhonemizeInitialize(context!!)
             phonemizerReady = true
@@ -87,6 +113,10 @@ internal object NepaliTtsEngine {
         engines.values.forEach { runCatching { it.free() } }
         engines.clear()
     }
+
+    private const val PREFERENCES = "nepali_tts_preferences"
+    private const val KEY_SELECTED_VOICE = "selected_voice"
+    private const val KEY_GOOGLE_SPEAKER = "google_speaker_id"
 
     private fun findFile(root: File, name: String): File? {
         if (!root.exists()) return null
