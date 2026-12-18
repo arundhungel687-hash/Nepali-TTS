@@ -18,7 +18,7 @@ class CheckVoiceData : Activity() {
         val google = hasVerifiedModel(
             File(base, "google"),
             "ne_NP-google-medium.onnx",
-            "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a2caca2a"
+            "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a42caca2a"
         )
         val available = arrayListOf<String>()
         val unavailable = arrayListOf<String>()
