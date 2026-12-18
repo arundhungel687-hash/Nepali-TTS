@@ -94,7 +94,7 @@ object NepaliModelInstaller {
         try {
             val code = connection.responseCode
             check(code in 200..299) { "मोडेल डाउनलोड गर्दा HTTP त्रुटि: $code" }
-            val declared = connection.contentLengthLong
+            val declared = connection.contentLength.toLong()
             if (declared > 0) check(declared == model.archiveBytes) { "डाउनलोड फाइलको आकार अपेक्षाभन्दा फरक छ" }
             connection.inputStream.use { input ->
                 FileOutputStream(destination).use { output ->
@@ -154,7 +154,7 @@ object NepaliModelInstaller {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
     private fun deleteRecursively(file: File) {
