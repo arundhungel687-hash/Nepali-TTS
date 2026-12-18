@@ -110,13 +110,17 @@ class NepaliTtsService : TextToSpeechService() {
             if (cancelled.get()) return
 
             callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+            // PCM16 samples are two bytes each. Keep every callback chunk aligned
+            // to a complete sample, including when Android reports an odd buffer size.
+            val maxChunkSize = callback.maxBufferSize and -2
+            check(maxChunkSize >= 2) { "Android TTS callback buffer is too small" }
             val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
             tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 val bytes = FloatArrayToPcm16.convert(samples)
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get()) {
-                    val count = minOf(callback.maxBufferSize, bytes.size - offset)
+                    val count = minOf(maxChunkSize, bytes.size - offset)
                     if (count <= 0 || callback.audioAvailable(bytes, offset, count) != TextToSpeech.SUCCESS) {
                         cancelled.set(true)
                         break
