@@ -80,8 +80,17 @@ object NepaliModelInstaller {
             val onnx = File(staging, model.modelFile)
             val tokens = File(staging, "tokens.txt")
             val metadata = File(staging, model.modelFile + ".json")
-            check(onnx.isFile && onnx.length() == model.modelBytes) { "ONNX मोडेलको आकार मिलेन" }
-            check(md5(onnx) == model.modelMd5) { "ONNX मोडेलको checksum मिलेन" }
+            check(onnx.isFile) { "ONNX मोडेल फाइल भेटिएन" }
+            val actualModelBytes = onnx.length()
+            val actualModelMd5 = md5(onnx)
+            check(actualModelBytes == model.modelBytes) {
+                "ONNX आकार मिलेन। प्राप्त: " + actualModelBytes +
+                    " bytes, अपेक्षित: " + model.modelBytes +
+                    " bytes। MD5: " + actualModelMd5
+            }
+            check(actualModelMd5 == model.modelMd5) {
+                "ONNX checksum मिलेन। प्राप्त MD5: " + actualModelMd5
+            }
             check(tokens.isFile && tokens.length() > 0) { "tokens.txt फाइल भेटिएन" }
             check(metadata.isFile && metadata.length() > 0) { "मोडेल metadata भेटिएन" }
 
