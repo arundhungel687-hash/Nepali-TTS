@@ -37,6 +37,7 @@ class NepaliTtsService : TextToSpeechService() {
         if (availability == TextToSpeech.LANG_NOT_SUPPORTED) return availability
         return try {
             NepaliTtsEngine.initialize(applicationContext)
+            if (resolveInstalledVoice() == null) return TextToSpeech.LANG_MISSING_DATA
             NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
             availability
         } catch (error: Throwable) {
@@ -47,13 +48,29 @@ class NepaliTtsService : TextToSpeechService() {
 
     override fun onGetLanguage(): Array<String> = arrayOf("ne", "NP", "")
 
-    override fun onGetVoices(): List<Voice> = listOf(
-        Voice("ne-NP-chitwan", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()),
-        Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet())
-    )
+    override fun onGetVoices(): List<Voice> {
+        val installed = buildList {
+            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_CHITWAN)) {
+                add(Voice("ne-NP-chitwan", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+            }
+            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_GOOGLE)) {
+                add(Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+            }
+        }
+        return installed
+    }
+
+    private fun resolveInstalledVoice(): String? {
+        val selected = NepaliTtsEngine.selectedVoice
+        if (NepaliTtsEngine.isAvailable(this, selected)) return selected
+        val fallback = listOf(NepaliTtsEngine.VOICE_CHITWAN, NepaliTtsEngine.VOICE_GOOGLE)
+            .firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
+        if (fallback != null) NepaliTtsEngine.selectedVoice = fallback
+        return fallback
+    }
 
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String =
-        if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_GOOGLE) "ne-NP-google" else "ne-NP-chitwan"
+        if (resolveInstalledVoice() == NepaliTtsEngine.VOICE_GOOGLE) "ne-NP-google" else "ne-NP-chitwan"
 
     override fun onStop() {
         activeRequest.get()?.set(true)
@@ -74,7 +91,8 @@ class NepaliTtsService : TextToSpeechService() {
             if (cancelled.get()) return
 
             NepaliTtsEngine.initialize(applicationContext)
-            val voice = NepaliTtsEngine.selectedVoice
+            val voice = resolveInstalledVoice()
+                ?: throw IllegalStateException("कुनै नेपाली आवाज स्थापना भएको छैन")
             val tts = NepaliTtsEngine.get(voice)
             val text = request.charSequenceText?.toString().orEmpty()
             if (text.isBlank()) {
