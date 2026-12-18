@@ -71,7 +71,9 @@ internal object NepaliTtsEngine {
     }
 
     fun phonemes(engine: OfflineTts, text: String): Array<IntArray> {
-        val language = engine.lang().ifBlank { "ne_NP" }
+        // Piper's model locale is ne_NP, but its eSpeak phonemizer voice key
+        // is the language family code "ne" (from the model JSON: espeak.voice).
+        val language = "ne"
         val result = piperPhonemizeText(text, language)
             ?: error("Piper Nepali phonemizer failed for language $language")
         return try {
