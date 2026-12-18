@@ -55,3 +55,16 @@ The GitHub Actions workflow now builds on pushes to both `main` and `nepali-tts-
 - This plan is committed on V2.
 - Chitwan model and Sherpa-ONNX's published Android TTS Engine path are confirmed by upstream documentation.
 - V2 has not yet integrated the engine or produced a new V2 APK. Build success will be reported only after an actual build and test.
+
+
+## Upstream engine APK available for early device validation
+
+As of 2026-12-18, the upstream APK-engine catalogue lists model-specific Android TTS Engine packages for sherpa-onnx 2.0.3, including both Nepali Chitwan medium and Nepali Google medium for arm64-v8a. These are independent upstream engine APKs, not builds of this repository; they can be used as a temporary device/model validation route, but must not be mislabeled as our branded Nepali-TTS V2 APK.
+
+Catalogue: https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html
+
+The Chitwan model has one speaker. The Google medium model has 18 speakers. Speaker gender must be established from the official audio samples before the app exposes male/female labels. The user's Galaxy A23 is expected to use an ARM64 variant; verify the exact device ABI before installation if needed.
+
+## Next implementation gate
+
+Do not add a manifest service declaration until the matching Sherpa-ONNX TtsService, engine implementation, metadata XML, model configuration, and native runtime dependencies are integrated together. A manifest-only declaration would create a broken/nonexistent service. The next code change must bring in the upstream engine implementation and adapt its model configuration, then run CI and inspect the resulting APK before calling it ready.
