@@ -185,3 +185,17 @@ Reviewed the current upstream `TtsService.kt`, `TtsEngine.kt` and `Tts.kt` sourc
 The current app's `MainActivity.kt` still creates `TextToSpeech(this, this, "com.redzoc.ramees.tts.espeak")` and routes app-button speech to that external engine. This is useful as a V1 diagnostic/test screen but is not the target V2 architecture. The V2 work must replace that dependency with the app's own registered service; it must not silently require the user to install eSpeak or alter the phone's IBM Eloquence default.
 
 This source review is committed as a design checkpoint only. No Android service or model loader was added in this commit.
+
+
+## Build configuration follow-up — 2026-12-18
+
+The V2 build review found two Gradle configuration issues in sequence:
+
+- The NDK ABI filter block was outside `defaultConfig`; it has been moved into `defaultConfig` in commit `06ed2c4`.
+- The next CI attempt reached dependency resolution and stopped because AndroidX was not enabled. A root `gradle.properties` file was added in commit `b3c4519` with `android.useAndroidX=true` and `android.enableJetifier=true`.
+
+The AndroidX correction is committed to `nepali-tts-v2`. A fresh workflow run for that exact commit is not yet visible in the Actions run list, so the correction is not yet CI-verified. Do not describe the APK build as successful until a run against commit `b3c4519` (or a later commit containing it) succeeds and the APK artifact is inspected.
+
+## Integration safety note
+
+The current upstream TTS engine source still relies on its own Kotlin JNI wrapper and packaged `sherpa-onnx-jni` native libraries; its engine module does not simply become functional by adding the JitPack AAR line to this repository. The upstream service also ignores callback cancellation. V2 integration must select one complete native-runtime packaging route and implement request-scoped cancellation before registering the Android TTS service. The existing V2 manifest and Activity are still the diagnostic wrapper and external-eSpeak client, not a standalone Nepali system TTS engine.
