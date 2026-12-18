@@ -1,0 +1,31 @@
+name: Verify Nepali TTS Models
+
+on:
+  push:
+    branches:
+      - nepali-tts-v2
+    paths:
+      - "scripts/verify_nepali_models.sh"
+      - ".github/workflows/verify-nepali-models.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-models:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V2 source
+        uses: actions/checkout@v4
+
+      - name: Verify offline Nepali model files
+        run: bash scripts/verify_nepali_models.sh
+
+      - name: Upload verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nepali-TTS-model-verification
+          path: ${{ runner.temp }}/nepali-tts-model-check/model-verification.txt
+          if-no-files-found: error
+          retention-days: 7
