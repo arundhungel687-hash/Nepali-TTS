@@ -43,6 +43,14 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
+      # Keep the Android debug signing key stable between CI builds so
+      # users can install later APKs as updates instead of uninstalling.
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nepali-tts-debug-signing-v1
+
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
