@@ -208,3 +208,36 @@ The current upstream TTS engine source still relies on its own Kotlin JNI wrappe
 - The APK contains Sherpa-ONNX native libraries for arm64-v8a, armeabi-v7a, and x86_64, plus Piper phonemizer JNI libraries. This confirms the current Gradle dependency is packaging native runtime libraries; the earlier concern that no native libraries were packaged is resolved for this build.
 - The APK does not contain the Nepali ONNX model files, and the current app manifest does not declare a TextToSpeechService. The current source still uses Android TextToSpeech to call the separately installed eSpeak package. Therefore this artifact is only a build/packaging milestone and is NOT the requested standalone offline Nepali system TTS engine.
 - Next work: integrate the actual Sherpa OfflineTts service and model provisioning. Implement a cooperative cancellation flag checked between audio chunks; Android TextToSpeechService.onStop() must set the flag, and the synthesis callback must stop sending audio and call the appropriate callback completion/error path without blocking TalkBack. Test callback cancellation and service registration before distributing any APK.
+
+
+
+## Model delivery and dual-voice feasibility — 2026-12-18
+
+The official Sherpa-ONNX TTS model release was checked through its GitHub release metadata. Both selected Nepali archives are currently published and have these exact compressed sizes:
+
+- Chitwan medium: `vits-piper-ne_NP-chitwan-medium.tar.bz2`, 67,213,467 bytes (about 64.1 MiB).
+- Google medium: `vits-piper-ne_NP-google-medium.tar.bz2`, 80,242,801 bytes (about 76.5 MiB).
+- Combined download: 147,456,268 bytes (about 140.6 MiB), before temporary extraction/storage overhead.
+
+The underlying official Piper voice manifest lists the Chitwan ONNX model at 63,221,984 bytes and the Google ONNX model at 76,786,611 bytes. Google has 18 speaker IDs (0–17); Chitwan has one speaker. PiperHub labels Chitwan as male and Google as female, but explicitly estimates gender from sample pitch. These are useful voice choices, not verified speaker identities. Both model pages state the MIT license.
+
+Implementation consequence: do not put both models inside the APK. Provide an accessible first-run model installer that downloads and verifies one archive at a time, extracts only the required ONNX model and `tokens.txt` into app-private storage, and retains enough free space for temporary archive/extraction files. The app must report the required download/storage size before starting and allow retry after interruption. Speech generation must use only local files after installation.
+
+## File-backed inference API and runtime configuration — 2026-12-18
+
+The current Sherpa Kotlin API source confirms:
+- `OfflineTts(assetManager = null, config = ...)` initializes from file paths via the native `newFromFile` path.
+- `OfflineTtsVitsModelConfig` accepts explicit `model`, `tokens`, and `dataDir` paths.
+- `OfflineTts` exposes `sampleRate()`, `numSpeakers()`, `lang()`, `generateWithConfigAndCallback()`, and `free()/release()`.
+- `GenerationConfig` supports speaker ID, speed, and pre-phonemized `phonemeCodepoints`.
+- Sherpa's own engine uses Piper phonemization when `usePhonemize` is enabled; the custom service should initialize Piper phonemization once, verify the model's returned language, and keep each model's `OfflineTts` instance and speaker selection separate.
+
+The model-specific Sherpa sample uses VITS model and token paths under a model directory and reports a 22,050 Hz sample rate for these Nepali medium models. The custom file-backed configuration should use absolute app-private paths and be validated by loading each model and generating a short Nepali test utterance before marking installation complete.
+
+## Download archive caution
+
+A July 2026 upstream issue reported that direct Hugging Face paths for some converted Piper models, including Chitwan, were not reliably accessible to automated downloaders (HTTP 401). The official Sherpa-ONNX release archives are currently listed and have measurable sizes, so use the Sherpa release archive URLs as the primary distribution source. Still, the installer must handle HTTP errors, interrupted downloads, insufficient storage, corrupt archives, and checksum/file-presence validation. Do not mark a model installed merely because the HTTP download completed.
+
+## Current implementation status after this review
+
+This is still a design and source-validation checkpoint. No system TTS service, installer, or dual-model voice manager has been committed yet. The next code milestone is to integrate a complete file-backed Sherpa engine with a cancellation-safe Android `TextToSpeechService`, then run CI and inspect the manifest/DEX/native libraries. Device-level TalkBack and audio tests remain mandatory before the APK is offered as ready.
