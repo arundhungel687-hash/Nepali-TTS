@@ -20,7 +20,7 @@ import java.util.Locale
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     // Use eSpeak NG directly; leave the phone's IBM default unchanged.
-    private val nepaliEnginePackage = "com.redzoc.ramees.tts.espeak"
+    private val nepaliEnginePackage = "com.nepalitts.app"
     private lateinit var input: EditText
     private lateinit var status: TextView
     private var nepaliReady = false
@@ -109,15 +109,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 18f
             setOnClickListener { announce(buildTtsDiagnostics()) }
         }
-        val installButton = Button(this).apply {
-            text = "नेपाली आवाज स्थापना गर्ने प्रयास गर्नुहोस्"
+        val installChitwanButton = Button(this).apply {
+            text = "पुरुष आवाज स्थापना गर्नुहोस्"
+            textSize = 18f
+            contentDescription = "चितवन नेपाली पुरुष आवाज डाउनलोड र स्थापना गर्नुहोस्"
+            setOnClickListener { installVoiceModel(NepaliModelInstaller.CHITWAN) }
+        }
+        val installGoogleButton = Button(this).apply {
+            text = "महिला आवाज स्थापना गर्नुहोस्"
+            textSize = 18f
+            contentDescription = "Google नेपाली महिला आवाज डाउनलोड र स्थापना गर्नुहोस्"
+            setOnClickListener { installVoiceModel(NepaliModelInstaller.GOOGLE) }
+        }
+        val maleVoiceButton = Button(this).apply {
+            text = "पुरुष आवाज चयन गर्नुहोस्"
             textSize = 18f
             setOnClickListener {
-                try {
-                    startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
-                } catch (_: Exception) {
-                    openTtsSettings()
-                }
+                NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_CHITWAN
+                restartNepaliEngine()
+                announce("चितवन पुरुष आवाज चयन गरियो।")
+            }
+        }
+        val femaleVoiceButton = Button(this).apply {
+            text = "महिला आवाज चयन गर्नुहोस्"
+            textSize = 18f
+            setOnClickListener {
+                NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
+                restartNepaliEngine()
+                announce("Google नेपाली महिला आवाज चयन गरियो।")
             }
         }
         val settingsButton = Button(this).apply {
@@ -146,7 +165,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ))
         layout.addView(speakButton, fullWidthParams())
         layout.addView(diagnosticButton, fullWidthParams())
-        layout.addView(installButton, fullWidthParams())
+        layout.addView(installChitwanButton, fullWidthParams())
+        layout.addView(installGoogleButton, fullWidthParams())
+        layout.addView(maleVoiceButton, fullWidthParams())
+        layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
         setContentView(layout)
 
@@ -169,6 +191,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun installVoiceModel(model: NepaliModelInstaller.Model) {
+        announce("नेपाली आवाज डाउनलोड सुरु हुँदैछ। डाउनलोड पूरा नभएसम्म एप बन्द नगर्नुहोस्।")
+        Thread {
+            try {
+                NepaliModelInstaller.install(this, model) { message ->
+                    runOnUiThread { showStatus(message) }
+                }
+                runOnUiThread {
+                    restartNepaliEngine()
+                    announce("नेपाली आवाज सफलतापूर्वक स्थापना भयो। अब यो आवाज अफलाइन चलाउन सकिन्छ।")
+                }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    announce("नेपाली आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि"))
+                }
+            }
+        }.start()
+    }
+
+    private fun restartNepaliEngine() {
+        try {
+            tts?.stop()
+            tts?.shutdown()
+            tts = TextToSpeech(this, this, nepaliEnginePackage)
+            engineReady = false
+            nepaliReady = false
+        } catch (_: Exception) {
+            announce("नेपाली TTS इन्जिन पुनः सुरु हुन सकेन।")
+        }
     }
 
     private fun fullWidthParams() = LinearLayout.LayoutParams(
