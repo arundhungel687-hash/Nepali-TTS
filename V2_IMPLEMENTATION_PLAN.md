@@ -99,3 +99,18 @@ https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxTtsEngine
 3. Configure the Chitwan model first and add the Google multi-speaker model only after inference and speaker-sample tests.
 4. Run CI to build the actual engine APK; inspect its manifest, package contents, ABI, and size.
 5. Test installation, engine selection, TalkBack speech, and cancellation on a physical Samsung Galaxy A23. Do not call the APK complete before these tests pass.
+
+
+## Upstream APK structural validation — 2026-12-18
+
+The workflow `Validate upstream Nepali TTS engines` (run 50242991866) completed successfully. It downloaded both official Sherpa-ONNX 2.0.3 ARM64 APKs and verified that each package contains:
+- Android's `TextToSpeechService` implementation in its DEX bytecode.
+- ARM64 native runtime libraries.
+
+The validation artifacts are named `Upstream-Nepali-TTS-test-APKs-not-custom-V2` and are retained until 2027-01-01. They are upstream reference/test packages only, not our custom V2 application. This check establishes APK structure, not successful installation, speech quality, gender identity, or TalkBack cancellation on the user's phone.
+
+The first validation attempt used an unreliable text extraction of Android's binary manifest and failed. The check was corrected to inspect DEX bytecode for the TTS service class and the APK ZIP for ARM64 libraries; the corrected workflow passed.
+
+## Current build distinction
+
+The repository's ordinary `Build Nepali TTS APK` workflow still builds the existing lightweight Activity wrapper. A successful CI build of that wrapper is not evidence that the Sherpa-ONNX engine is integrated. The full upstream engine requires its native runtime to be compiled for Android and packaged with the Kotlin engine, resources, phonemizer, and selected model. The next implementation must target that full build pipeline, not just repeat the wrapper build.
