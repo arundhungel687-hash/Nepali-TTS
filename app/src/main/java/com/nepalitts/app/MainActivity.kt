@@ -27,6 +27,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var nepaliReady = false
     private var engineReady = false
+    private var lastSetVoiceResult = TextToSpeech.ERROR
+    private var lastSetLanguageResult = TextToSpeech.LANG_NOT_SUPPORTED
     // Announce a voice change only after Android reports that the TTS engine is ready.
     private var pendingEngineAnnouncement: String? = null
     // Prevent two large model downloads from writing to the same voice folder.
@@ -351,7 +353,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "हालको इन्जिनको आवाज सूची पढ्न सकिएन"
         }
         val languageState = if (nepaliReady) "नेपाली भाषा उपलब्ध देखियो" else "नेपाली भाषा उपलब्ध देखिएन"
-        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको नेपाली TTS इन्जिनका आवाज: $voiceList। निष्कर्ष: $languageState।"
+        val loadPrefs = getSharedPreferences("nepali_tts_diagnostics", Context.MODE_PRIVATE)
+        val loadState = loadPrefs.getString("load_state", "अहिलेसम्म सेवा लोड विवरण दिएको छैन")
+        val loadDetail = loadPrefs.getString("load_detail", "विवरण छैन")
+        val selected = NepaliTtsEngine.selectedVoice
+        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। चयन गरिएको मोडेल: $selected। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको नेपाली TTS इन्जिनका आवाज: $voiceList। setVoice नतिजा: $lastSetVoiceResult। setLanguage नतिजा: $lastSetLanguageResult। मोडेल लोड अवस्था: $loadState। मोडेल लोड विवरण: $loadDetail। निष्कर्ष: $languageState।"
     }
 
     private fun findNepaliVoice(): Boolean {
@@ -365,20 +371,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 code == "ne" || code == "nep"
             }
         if (nepaliVoice != null) {
-            val voiceResult = runCatching { engine.setVoice(nepaliVoice) }
+            lastSetVoiceResult = runCatching { engine.setVoice(nepaliVoice) }
                 .getOrDefault(TextToSpeech.ERROR)
-            if (voiceResult == TextToSpeech.SUCCESS) return true
+            if (lastSetVoiceResult == TextToSpeech.SUCCESS) return true
         }
 
         // Some Android TTS implementations expose a Voice in getVoices()
         // but reject setVoice(). Fall back to the standard locale API; the
         // service still verifies and loads the selected offline model.
-        val languageResult = runCatching {
+        lastSetLanguageResult = runCatching {
             engine.setLanguage(Locale("ne", "NP"))
         }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-        return languageResult == TextToSpeech.LANG_AVAILABLE ||
-            languageResult == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
-            languageResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
+        return lastSetLanguageResult == TextToSpeech.LANG_AVAILABLE ||
+            lastSetLanguageResult == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
+            lastSetLanguageResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
     }
 
     override fun onInit(result: Int) {
