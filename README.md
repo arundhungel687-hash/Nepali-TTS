@@ -5,8 +5,8 @@ An offline Nepali Text-to-Speech Android app designed for blind and visually imp
 ## Current features
 
 - Android Text-to-Speech service integration for TalkBack and other Android apps.
-- Two downloadable Nepali voice models: Chitwan (listed as male in its model source) and Google-medium (18 speaker variants).
-- Google-medium model supports 18 speaker IDs; the app can cycle through these variants. The upstream model lists the speaker count but does not identify each speaker's gender, so the app does not label all Google variants as female.
+- Two downloadable Nepali voice models: Chitwan (male) and Google-medium (18-speaker female-voice model, with gender estimated from sample pitch by the PiperHub catalog).
+- Google-medium model supports 18 speaker IDs; the app can cycle through these variants. The PiperHub catalog classifies the model as female based on sample pitch, but this is an estimate rather than official per-speaker gender metadata.
 - Offline synthesis after a voice model has been downloaded and verified.
 - Accessible controls for writing text, speaking, stopping speech, installing voices, and checking TTS status.
 - Voice model archives are checked with SHA-256 before installation.
