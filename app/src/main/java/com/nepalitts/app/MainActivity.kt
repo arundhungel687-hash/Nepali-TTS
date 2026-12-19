@@ -31,6 +31,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingEngineAnnouncement: String? = null
     // Prevent two large model downloads from writing to the same voice folder.
     private val modelInstallInProgress = AtomicBoolean(false)
+    // Keep TalkBack informed of meaningful download milestones without speaking every 1% update.
+    private var lastAnnouncedDownloadPercent = -10
 
     // Give TalkBack priority as soon as the user swipes to an accessible control.
     // This prevents app speech from masking the screen reader's announcement.
@@ -249,8 +251,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         announce("नेपाली आवाज डाउनलोड सुरु हुँदैछ। डाउनलोड पूरा नभएसम्म एप बन्द नगर्नुहोस्।")
         Thread {
             try {
+                lastAnnouncedDownloadPercent = -10
                 NepaliModelInstaller.install(this, model) { message ->
-                    runOnUiThread { showStatus(message) }
+                    runOnUiThread {
+                        showStatus(message)
+                        val percent = Regex("डाउनलोड हुँदैछ: (\\d+) प्रतिशत")
+                            .find(message)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        if (percent != null &&
+                            percent >= lastAnnouncedDownloadPercent + 10 &&
+                            percent <= 100
+                        ) {
+                            lastAnnouncedDownloadPercent = percent
+                            status.announceForAccessibility("नेपाली आवाज डाउनलोड " + percent + " प्रतिशत पूरा भयो।")
+                        } else if (message != "डाउनलोड सुरु हुँदैछ" &&
+                            message != "डाउनलोड हुँदैछ: 0 प्रतिशत" &&
+                            !message.startsWith("डाउनलोड हुँदैछ:")
+                        ) {
+                            // Announce stage changes such as checksum verification and extraction.
+                            status.announceForAccessibility(message)
+                        }
+                    }
                 }
                 runOnUiThread {
                     NepaliTtsEngine.selectedVoice = model.id
