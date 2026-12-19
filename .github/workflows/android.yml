@@ -51,6 +51,26 @@ jobs:
           path: ~/.android/debug.keystore
           key: nepali-tts-debug-signing-v1
 
+      # The cache action cannot save a path that does not exist when the job
+      # finishes. Create the debug key explicitly on the first run so later
+      # builds restore the exact same signing identity.
+      - name: Create debug signing key if missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" \\
+            -storepass android -alias androiddebugkey
+
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
