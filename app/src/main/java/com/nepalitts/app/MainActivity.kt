@@ -26,6 +26,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private var nepaliReady = false
     private var engineReady = false
+    // Announce a voice change only after Android reports that the TTS engine is ready.
+    private var pendingEngineAnnouncement: String? = null
     // Prevent two large model downloads from writing to the same voice folder.
     private val modelInstallInProgress = AtomicBoolean(false)
 
@@ -132,8 +134,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     announce("चितवन पुरुष आवाज पहिले स्थापना गर्नुहोस्।")
                 } else {
                     NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_CHITWAN
-                    restartNepaliEngine()
-                    announce("चितवन पुरुष आवाज चयन गरियो।")
+                    restartNepaliEngine("चितवन पुरुष आवाज चयन भयो। इन्जिन तयार भएपछि सूचना दिइनेछ।")
                 }
             }
         }
@@ -145,8 +146,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     announce("नेपाली महिला आवाज पहिले स्थापना गर्नुहोस्।")
                 } else {
                     NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
-                    restartNepaliEngine()
-                    announce("नेपाली महिला आवाज चयन गरियो।")
+                    restartNepaliEngine("नेपाली Google आवाज चयन भयो। इन्जिन तयार भएपछि सूचना दिइनेछ।")
                 }
             }
         }
@@ -217,8 +217,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
                 runOnUiThread {
                     NepaliTtsEngine.selectedVoice = model.id
-                    restartNepaliEngine()
-                    announce("नेपाली आवाज सफलतापूर्वक स्थापना भयो। अब यो आवाज अफलाइन चलाउन सकिन्छ।")
+                    restartNepaliEngine("नेपाली आवाज स्थापना भयो र TTS इन्जिन तयार भयो। अब इन्टरनेटबिना परीक्षण गर्न सकिन्छ।")
                 }
             } catch (error: Throwable) {
                 runOnUiThread {
@@ -230,14 +229,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun restartNepaliEngine() {
+    private fun restartNepaliEngine(announcement: String) {
         try {
+            engineReady = false
+            nepaliReady = false
+            pendingEngineAnnouncement = announcement
             tts?.stop()
             tts?.shutdown()
             tts = TextToSpeech(this, this, nepaliEnginePackage)
-            engineReady = false
-            nepaliReady = false
         } catch (_: Exception) {
+            pendingEngineAnnouncement = null
             announce("नेपाली TTS इन्जिन पुनः सुरु हुन सकेन।")
         }
     }
@@ -327,8 +328,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         nepaliReady = findNepaliVoice()
         if (nepaliReady) {
             showStatus("नेपाली आवाज उपलब्ध देखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
-            announce("नेपाली आवाज तयार भयो।")
+            val message = pendingEngineAnnouncement
+            pendingEngineAnnouncement = null
+            announce(message ?: "नेपाली आवाज तयार भयो।")
         } else {
+            pendingEngineAnnouncement = null
             showStatus("हालको TTS इन्जिनमा नेपाली आवाज उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
             announce("नेपाली आवाज उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
         }
