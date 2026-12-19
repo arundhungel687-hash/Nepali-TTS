@@ -85,6 +85,7 @@ class NepaliTtsService : TextToSpeechService() {
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
         if (request == null || callback == null) return
         val cancelled = AtomicBoolean(false)
+        val callbackFailed = AtomicBoolean(false)
         activeRequest.getAndSet(cancelled)?.set(true)
         var terminalSent = false
         try {
@@ -131,16 +132,19 @@ class NepaliTtsService : TextToSpeechService() {
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
                 val bytes = FloatArrayToPcm16.convert(samples)
                 var offset = 0
-                while (offset < bytes.size && !cancelled.get()) {
+                while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
                     val count = minOf(maxChunkSize, bytes.size - offset)
                     if (count <= 0 || callback.audioAvailable(bytes, offset, count) != TextToSpeech.SUCCESS) {
-                        cancelled.set(true)
+                        callbackFailed.set(true)
                         break
                     }
                     offset += count
                 }
-                if (!cancelled.get()) totalSamples += samples.size.toLong()
-                if (cancelled.get()) 0 else 1
+                if (!cancelled.get() && !callbackFailed.get()) totalSamples += samples.size.toLong()
+                if (cancelled.get() || callbackFailed.get()) 0 else 1
+            }
+            if (callbackFailed.get()) {
+                throw IllegalStateException("Android ले अडियो बफर स्वीकार गरेन")
             }
             if (!cancelled.get()) {
                 check(totalSamples > 0L) {
