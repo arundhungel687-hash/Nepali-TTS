@@ -106,7 +106,13 @@ internal object NepaliTtsEngine {
         val result = piperPhonemizeText(text, language)
             ?: error("Piper Nepali phonemizer failed for language $language")
         return try {
-            Array(result.numSentences) { index -> result.getPhonemes(index) }
+            // Piper may emit empty trailing sentences (for example after punctuation).
+            // Sherpa's phoneme-codepoint API requires each supplied sentence to be non-empty.
+            val sentences = Array(result.numSentences) { index -> result.getPhonemes(index) }
+                .filter { it.isNotEmpty() }
+                .toTypedArray()
+            check(sentences.isNotEmpty()) { "Piper ले नेपाली पाठका phoneme उत्पादन गरेन" }
+            sentences
         } finally {
             result.close()
         }
