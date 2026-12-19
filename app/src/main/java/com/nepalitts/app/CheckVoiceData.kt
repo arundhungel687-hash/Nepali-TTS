@@ -11,14 +11,12 @@ class CheckVoiceData : Activity() {
         super.onCreate(savedInstanceState)
         val base = File(filesDir, "voices")
         val chitwan = hasVerifiedModel(
-            File(base, "chitwan"),
-            "ne_NP-chitwan-medium.onnx",
-            "65fa157c090844bbe5b38c1c3e4321535f569fdbb526c08aaa2ad22c09d51279"
+            File(base, NepaliModelInstaller.CHITWAN.id),
+            NepaliModelInstaller.CHITWAN
         )
         val google = hasVerifiedModel(
-            File(base, "google"),
-            "ne_NP-google-medium.onnx",
-            "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a42caca2a"
+            File(base, NepaliModelInstaller.GOOGLE.id),
+            NepaliModelInstaller.GOOGLE
         )
         val available = arrayListOf<String>()
         val unavailable = arrayListOf<String>()
@@ -37,21 +35,25 @@ class CheckVoiceData : Activity() {
     }
 
     /**
-     * Android's voice-data check must use the same integrity marker as the installer.
-     * Merely finding non-empty files can incorrectly advertise a partial/corrupt download
-     * as an installed voice to TalkBack and other TTS clients.
+     * Use the installer model definition as the single source of truth.
+     * This prevents the Android voice-data check from drifting away from
+     * the archive checksum used when the model is installed.
      */
-    private fun hasVerifiedModel(root: File, modelName: String, expectedArchiveSha256: String): Boolean {
+    private fun hasVerifiedModel(
+        root: File,
+        model: NepaliModelInstaller.Model
+    ): Boolean {
         if (!root.isDirectory) return false
         val files = root.walkTopDown().filter { it.isFile }.toList()
-        val model = files.firstOrNull { it.name == modelName }
+        val modelFile = files.firstOrNull { it.name == model.modelFile }
         val tokens = files.firstOrNull { it.name == "tokens.txt" }
-        val metadata = files.firstOrNull { it.name == "$modelName.json" }
+        val metadata = files.firstOrNull { it.name == model.modelFile + ".json" }
         val marker = File(root, ".verified_archive_sha256")
-        val verified = runCatching { marker.isFile && marker.readText().trim() == expectedArchiveSha256 }
-            .getOrDefault(false)
+        val verified = runCatching {
+            marker.isFile && marker.readText().trim() == model.archiveSha256
+        }.getOrDefault(false)
         return verified &&
-            model != null && model.length() > 0 &&
+            modelFile != null && modelFile.length() > 0 &&
             tokens != null && tokens.length() > 0 &&
             metadata != null && metadata.length() > 0
     }
