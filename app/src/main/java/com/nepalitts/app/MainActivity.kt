@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -201,7 +202,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
-        setContentView(layout)
+        // Keep every control reachable on small phones and with large accessibility text.
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            addView(
+                layout,
+                ScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        input.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            (140 * resources.displayMetrics.density).toInt()
+        )
+        setContentView(scrollView)
 
         try {
             showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
