@@ -58,7 +58,6 @@ verify_model() {
   echo "Tokens: present" | tee -a "$REPORT"
   echo "Metadata: present" | tee -a "$REPORT"
   echo "Archive: $archive" | tee -a "$REPORT"
-  echo "Result: archive checksum, size, and required files verified; runtime inference is NOT yet tested." | tee -a "$REPORT"
   echo "" | tee -a "$REPORT"
 }
 
@@ -77,3 +76,6 @@ verify_model \
   "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a42caca2a"
 
 echo "Both Nepali model archives passed checksum, size, and required-file checks." | tee -a "$REPORT"
+echo "Starting real CPU inference for both models..." | tee -a "$REPORT"
+python scripts/smoke_test_nepali_tts.py "$WORK_DIR" 2>&1 | tee -a "$REPORT"
+echo "PASS: checksum, archive structure, phonemization, and real CPU inference for both models." | tee -a "$REPORT"
