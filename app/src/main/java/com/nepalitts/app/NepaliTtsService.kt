@@ -39,9 +39,13 @@ class NepaliTtsService : TextToSpeechService() {
             NepaliTtsEngine.initialize(applicationContext)
             if (resolveInstalledVoice() == null) return TextToSpeech.LANG_MISSING_DATA
             NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
+            saveLoadDiagnostic("success", "मोडेल लोड सफल भयो")
+            Log.i(TAG, "Nepali voice loaded: ${NepaliTtsEngine.selectedVoice}")
             availability
         } catch (error: Throwable) {
-            Log.e(TAG, "Nepali voice is not installed", error)
+            val detail = error.javaClass.simpleName + ": " + (error.message ?: "विवरण उपलब्ध छैन")
+            saveLoadDiagnostic("failed", detail)
+            Log.e(TAG, "Nepali voice failed to load", error)
             TextToSpeech.LANG_MISSING_DATA
         }
     }
@@ -164,6 +168,15 @@ class NepaliTtsService : TextToSpeechService() {
         }
     }
 
+
+    private fun saveLoadDiagnostic(state: String, detail: String) {
+        getSharedPreferences("nepali_tts_diagnostics", MODE_PRIVATE)
+            .edit()
+            .putString("load_state", state)
+            .putString("load_detail", detail.take(500))
+            .putLong("load_time", System.currentTimeMillis())
+            .apply()
+    }
 
     companion object { private const val TAG = "NepaliTtsService" }
 }
