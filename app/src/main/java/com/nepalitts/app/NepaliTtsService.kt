@@ -109,14 +109,20 @@ class NepaliTtsService : TextToSpeechService() {
             val phonemes = NepaliTtsEngine.phonemes(tts, text)
             if (cancelled.get()) return
 
-            callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+            val startResult = callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
+            check(startResult == TextToSpeech.SUCCESS) {
+                "Android ले नेपाली अडियो सुरु गर्न स्वीकार गरेन: $startResult"
+            }
+
             // PCM16 samples are two bytes each. Keep every callback chunk aligned
             // to a complete sample, including when Android reports an odd buffer size.
             val maxChunkSize = callback.maxBufferSize and -2
             check(maxChunkSize >= 2) { "Android TTS callback buffer is too small" }
             val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
+            var totalSamples = 0L
             tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
+                if (samples.isEmpty()) return@generateWithConfigAndCallback 1
                 val bytes = FloatArrayToPcm16.convert(samples)
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get()) {
@@ -127,9 +133,13 @@ class NepaliTtsService : TextToSpeechService() {
                     }
                     offset += count
                 }
+                if (!cancelled.get()) totalSamples += samples.size.toLong()
                 if (cancelled.get()) 0 else 1
             }
             if (!cancelled.get()) {
+                check(totalSamples > 0L) {
+                    "नेपाली मोडेलले कुनै अडियो नमुना उत्पादन गरेन"
+                }
                 callback.done()
                 terminalSent = true
             }
