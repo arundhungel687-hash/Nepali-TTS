@@ -69,8 +69,14 @@ class NepaliTtsService : TextToSpeechService() {
         return fallback
     }
 
-    override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String =
-        if (resolveInstalledVoice() == NepaliTtsEngine.VOICE_GOOGLE) "ne-NP-google" else "ne-NP-chitwan"
+    override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String {
+        // Never advertise a default voice that is not actually installed.
+        return when (resolveInstalledVoice()) {
+            NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
+            NepaliTtsEngine.VOICE_CHITWAN -> "ne-NP-chitwan"
+            else -> ""
+        }
+    }
 
     override fun onStop() {
         activeRequest.get()?.set(true)
