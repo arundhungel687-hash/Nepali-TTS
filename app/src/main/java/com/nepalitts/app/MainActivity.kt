@@ -208,7 +208,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             addView(
                 layout,
-                ScrollView.LayoutParams(
+                ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
