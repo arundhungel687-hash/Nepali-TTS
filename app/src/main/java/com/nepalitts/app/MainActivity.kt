@@ -204,6 +204,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
+        val developerCredit = TextView(this).apply {
+            text = "App Develop by: arun dhungel"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, 20, 0, 12)
+            contentDescription = "App Develop by: arun dhungel"
+        }
+        layout.addView(developerCredit, fullWidthParams())
         // Keep every control reachable on small phones and with large accessibility text.
         val scrollView = ScrollView(this).apply {
             isFillViewport = true
