@@ -49,10 +49,15 @@ object NepaliModelInstaller {
         val tokens = File(dir, "tokens.txt")
         val metadata = File(dir, model.modelFile + ".json")
         val marker = File(dir, markerName)
-        return onnx.isFile && onnx.length() > 0L &&
-            tokens.isFile && tokens.length() > 0L &&
-            metadata.isFile && metadata.length() > 0L &&
+        // A damaged or unreadable marker must make the model unavailable,
+        // not crash Android's TTS voice discovery or TalkBack startup.
+        val archiveVerified = runCatching {
             marker.isFile && marker.readText().trim() == model.archiveSha256
+        }.getOrDefault(false)
+        return archiveVerified &&
+            onnx.isFile && onnx.length() > 0L &&
+            tokens.isFile && tokens.length() > 0L &&
+            metadata.isFile && metadata.length() > 0L
     }
 
     fun install(context: Context, model: Model, progress: (String) -> Unit) {
