@@ -65,6 +65,9 @@ jobs:
           keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
           echo "Signing certificate SHA-256:"
           keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum
+      - name: Run audio conversion unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
