@@ -326,11 +326,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openTtsSettings() {
-        try {
-            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-        } catch (_: Exception) {
-            announce("फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।")
-        }
+        // This Nepali-only engine is not yet safe as the phone-wide default:
+        // TalkBack may request English or another language and Android does not
+        // automatically route unsupported requests to the previous TTS engine.
+        android.app.AlertDialog.Builder(this)
+            .setTitle("TalkBack सुरक्षासम्बन्धी सूचना")
+            .setMessage(
+                "यो नेपाली TTS संस्करणले अहिले नेपाली भाषा मात्र बोल्छ। " +
+                    "यसलाई फोनको पूर्वनिर्धारित TTS इन्जिन बनाएमा TalkBack ले " +
+                    "अंग्रेजी वा अन्य भाषा माग्दा आवाज बन्द हुन सक्छ। " +
+                    "हाल IBM Eloquence लाई पूर्वनिर्धारित राख्नुहोस्। " +
+                    "नेपाली आवाजलाई यस एपभित्र मात्र परीक्षण गर्नुहोस्।"
+            )
+            .setPositiveButton("बुझें") { _, _ ->
+                try {
+                    startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                } catch (_: Exception) {
+                    announce("फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।")
+                }
+            }
+            .setNegativeButton("रद्द गर्नुहोस्", null)
+            .show()
     }
 
     private fun buildTtsDiagnostics(): String {
