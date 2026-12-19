@@ -326,26 +326,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun openTtsSettings() {
-        // This Nepali-only engine is not yet safe as the phone-wide default:
-        // TalkBack may request English or another language and Android does not
-        // automatically route unsupported requests to the previous TTS engine.
+        // Keep users from accidentally selecting this Nepali-only service as
+        // the phone-wide default before multilingual TalkBack fallback exists.
         android.app.AlertDialog.Builder(this)
             .setTitle("TalkBack सुरक्षासम्बन्धी सूचना")
             .setMessage(
-                "यो नेपाली TTS संस्करणले अहिले नेपाली भाषा मात्र बोल्छ। " +
+                "यो संस्करणले अहिले नेपाली भाषा मात्र बोल्छ। " +
                     "यसलाई फोनको पूर्वनिर्धारित TTS इन्जिन बनाएमा TalkBack ले " +
-                    "अंग्रेजी वा अन्य भाषा माग्दा आवाज बन्द हुन सक्छ। " +
+                    "अंग्रेजी वा अन्य भाषा माग्दा बोल्न छोड्न सक्छ। " +
                     "हाल IBM Eloquence लाई पूर्वनिर्धारित राख्नुहोस्। " +
-                    "नेपाली आवाजलाई यस एपभित्र मात्र परीक्षण गर्नुहोस्।"
+                    "नेपाली आवाजलाई यस एपभित्र मात्र परीक्षण गर्नुहोस्। " +
+                    "TalkBack सुरक्षित हुने बहुभाषिक व्यवस्था तयार नभएसम्म " +
+                    "यस एपबाट फोनको TTS सेटिङ खोल्ने सुविधा रोकिएको छ।"
             )
-            .setPositiveButton("बुझें") { _, _ ->
-                try {
-                    startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-                } catch (_: Exception) {
-                    announce("फोनको Settings खोलेर Accessibility वा General management भित्र Text-to-speech खोज्नुहोस्।")
-                }
-            }
-            .setNegativeButton("रद्द गर्नुहोस्", null)
+            .setPositiveButton("बुझें", null)
             .show()
     }
 
