@@ -158,6 +158,8 @@ class NepaliTtsService : TextToSpeechService() {
                 terminalSent = true
             }
         } catch (error: Throwable) {
+            val detail = error.javaClass.simpleName + ": " + (error.message ?: "विवरण उपलब्ध छैन")
+            saveLoadDiagnostic("failed", detail)
             Log.e(TAG, "Synthesis failed", error)
             if (!cancelled.get() && !terminalSent) {
                 runCatching { callback.error() }
