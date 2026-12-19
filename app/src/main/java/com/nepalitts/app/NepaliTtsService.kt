@@ -130,7 +130,7 @@ class NepaliTtsService : TextToSpeechService() {
             tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
-                val bytes = FloatArrayToPcm16.convert(samples)
+                val bytes = Pcm16Encoder.convert(samples)
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
                     val count = minOf(maxChunkSize, bytes.size - offset)
@@ -164,17 +164,6 @@ class NepaliTtsService : TextToSpeechService() {
         }
     }
 
-    private object FloatArrayToPcm16 {
-        fun convert(samples: FloatArray): ByteArray {
-            val bytes = ByteArray(samples.size * 2)
-            for (i in samples.indices) {
-                val value = (samples[i].coerceIn(-1f, 1f) * 32767f).toInt()
-                bytes[i * 2] = value.toByte()
-                bytes[i * 2 + 1] = (value shr 8).toByte()
-            }
-            return bytes
-        }
-    }
 
     companion object { private const val TAG = "NepaliTtsService" }
 }
