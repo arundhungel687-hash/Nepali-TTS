@@ -6,6 +6,7 @@ on:
       - nepali-tts-v2
     paths:
       - "scripts/verify_nepali_models.sh"
+      - "scripts/smoke_test_nepali_tts.py"
       - ".github/workflows/verify-nepali-models.yml"
   workflow_dispatch:
 
@@ -19,7 +20,18 @@ jobs:
       - name: Checkout V2 source
         uses: actions/checkout@v4
 
-      - name: Verify offline Nepali model files
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU inference test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install sherpa-onnx
+          python -m pip install piper_phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
+
+      - name: Verify offline Nepali model files and run real inference
         run: bash scripts/verify_nepali_models.sh
 
       - name: Upload verification report
