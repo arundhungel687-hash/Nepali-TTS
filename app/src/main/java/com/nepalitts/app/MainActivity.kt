@@ -150,6 +150,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+        val googleVariantButton = Button(this).apply {
+            text = "Google आवाजको अर्को स्वर छान्नुहोस्"
+            textSize = 18f
+            contentDescription = "Google नेपाली आवाजका १८ विकल्पमध्ये अर्को विकल्प चयन गर्नुहोस्"
+            setOnClickListener {
+                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_GOOGLE)) {
+                    announce("Google नेपाली आवाज पहिले स्थापना गर्नुहोस्।")
+                } else {
+                    val nextSpeaker = (NepaliTtsEngine.googleSpeakerId + 1) % 18
+                    NepaliTtsEngine.googleSpeakerId = nextSpeaker
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_GOOGLE
+                    restartNepaliEngine(
+                        "Google नेपाली आवाजको विकल्प " + (nextSpeaker + 1) +
+                            " चयन भयो। अब नेपालीमा पढ्नुहोस् थिचेर सुन्नुहोस्।"
+                    )
+                }
+            }
+        }
+
         val settingsButton = Button(this).apply {
             text = "फोनको TTS सेटिङ खोल्नुहोस्"
             textSize = 18f
@@ -180,6 +199,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(installGoogleButton, fullWidthParams())
         layout.addView(maleVoiceButton, fullWidthParams())
         layout.addView(femaleVoiceButton, fullWidthParams())
+        layout.addView(googleVariantButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
         setContentView(layout)
 
