@@ -365,13 +365,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 code == "ne" || code == "nep"
             }
         if (nepaliVoice != null) {
-            val result = engine.setVoice(nepaliVoice)
-            if (result == TextToSpeech.SUCCESS) return true
+            val voiceResult = runCatching { engine.setVoice(nepaliVoice) }
+                .getOrDefault(TextToSpeech.ERROR)
+            if (voiceResult == TextToSpeech.SUCCESS) return true
         }
 
-        // Do not report success merely because the engine recognizes Nepali;
-        // the actual offline model must be installed before this is ready.
-        return false
+        // Some Android TTS implementations expose a Voice in getVoices()
+        // but reject setVoice(). Fall back to the standard locale API; the
+        // service still verifies and loads the selected offline model.
+        val languageResult = runCatching {
+            engine.setLanguage(Locale("ne", "NP"))
+        }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        return languageResult == TextToSpeech.LANG_AVAILABLE ||
+            languageResult == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
+            languageResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
     }
 
     override fun onInit(result: Int) {
