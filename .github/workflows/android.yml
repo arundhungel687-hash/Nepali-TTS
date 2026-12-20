@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - nepali-tts-v2
+      - audio-volume-test
   workflow_dispatch:
 
 permissions:
