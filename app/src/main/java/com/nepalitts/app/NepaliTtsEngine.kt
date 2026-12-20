@@ -9,6 +9,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import java.io.File
+import java.text.Normalizer
 
 /**
  * Process-wide, file-backed Sherpa runtime. Models are deliberately kept out
@@ -103,7 +104,12 @@ internal object NepaliTtsEngine {
         // Piper's model locale is ne_NP, but its eSpeak phonemizer voice key
         // is the language family code "ne" (from the model JSON: espeak.voice).
         val language = "ne"
-        val result = piperPhonemizeText(text, language)
+
+        // Normalize canonically equivalent Unicode sequences before phonemizing.
+        // NFC preserves the user's words and punctuation while making equivalent
+        // Devanagari input sequences consistent for the Nepali phonemizer.
+        val normalizedText = Normalizer.normalize(text, Normalizer.Form.NFC)
+        val result = piperPhonemizeText(normalizedText, language)
             ?: error("Piper Nepali phonemizer failed for language $language")
         return try {
             // Piper may emit empty trailing sentences (for example after punctuation).
