@@ -17,7 +17,8 @@ internal object Pcm16Encoder {
             val finiteSample = if (sample.isFinite()) sample else 0f
             val amplified = finiteSample * safeGain
             // Gentle saturation: boost quieter speech while limiting peaks.
-            val limited = amplified / (1f + 0.35f * kotlin.math.abs(amplified))
+            val limiterStrength = 0.35f * (safeGain - 1f)
+            val limited = amplified / (1f + limiterStrength * kotlin.math.abs(amplified))
             val value = (limited * safeVolume).coerceIn(-1f, 1f)
                 .let { (it * 32767f).toInt() }
             bytes[index * 2] = value.toByte()
