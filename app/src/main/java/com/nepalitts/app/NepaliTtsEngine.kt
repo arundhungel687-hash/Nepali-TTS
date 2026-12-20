@@ -11,6 +11,10 @@ import com.k2fsa.sherpa.onnx.GenerationConfig
 import java.io.File
 import java.text.Normalizer
 
+/** Canonicalize equivalent Unicode spellings without changing the intended text. */
+internal fun normalizeNepaliText(text: String): String =
+    Normalizer.normalize(text, Normalizer.Form.NFC)
+
 /**
  * Process-wide, file-backed Sherpa runtime. Models are deliberately kept out
  * of the APK; the companion app's model installer places them under filesDir.
@@ -108,7 +112,7 @@ internal object NepaliTtsEngine {
         // Normalize canonically equivalent Unicode sequences before phonemizing.
         // NFC preserves the user's words and punctuation while making equivalent
         // Devanagari input sequences consistent for the Nepali phonemizer.
-        val normalizedText = Normalizer.normalize(text, Normalizer.Form.NFC)
+        val normalizedText = normalizeNepaliText(text)
         val result = piperPhonemizeText(normalizedText, language)
             ?: error("Piper Nepali phonemizer failed for language $language")
         return try {
