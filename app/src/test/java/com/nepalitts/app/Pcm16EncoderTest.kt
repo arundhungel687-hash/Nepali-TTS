@@ -37,4 +37,28 @@ class Pcm16EncoderTest {
     fun emptyInputProducesEmptyOutput() {
         assertEquals(0, Pcm16Encoder.convert(floatArrayOf()).size)
     }
+    @Test
+    fun appliesAndroidRequestedSynthesisVolume() {
+        assertArrayEquals(
+            byteArrayOf(0xFF.toByte(), 0x1F),
+            Pcm16Encoder.convert(floatArrayOf(0.5f), 0.5f)
+        )
+    }
+
+    @Test
+    fun zeroSynthesisVolumeProducesSilence() {
+        assertArrayEquals(
+            byteArrayOf(0, 0, 0, 0),
+            Pcm16Encoder.convert(floatArrayOf(0.8f, -0.8f), 0f)
+        )
+    }
+
+    @Test
+    fun synthesisVolumeIsClampedToAndroidRange() {
+        assertArrayEquals(
+            Pcm16Encoder.convert(floatArrayOf(0.5f), 1f),
+            Pcm16Encoder.convert(floatArrayOf(0.5f), 2f)
+        )
+    }
+
 }
