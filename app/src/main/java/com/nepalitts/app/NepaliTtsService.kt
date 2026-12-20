@@ -50,6 +50,50 @@ class NepaliTtsService : TextToSpeechService() {
         }
     }
 
+    /**
+     * Voice names are not plain BCP-47 locale tags: they include a model suffix
+     * (for example ne-NP-chitwan). Resolve them explicitly so Android does not
+     * reject setVoice() while the voice is visible in onGetVoices().
+     */
+    private fun modelForVoiceName(voiceName: String?): String? = when (voiceName) {
+        "ne-NP-chitwan" -> NepaliTtsEngine.VOICE_CHITWAN
+        "ne-NP-google" -> NepaliTtsEngine.VOICE_GOOGLE
+        else -> null
+    }
+
+    override fun onIsValidVoiceName(voiceName: String?): Int {
+        val model = modelForVoiceName(voiceName)
+        return if (model != null && NepaliTtsEngine.isAvailable(this, model)) {
+            TextToSpeech.SUCCESS
+        } else {
+            TextToSpeech.ERROR
+        }
+    }
+
+    override fun onLoadVoice(voiceName: String?): Int {
+        val model = modelForVoiceName(voiceName) ?: run {
+            saveLoadDiagnostic("failed", "अज्ञात नेपाली आवाज: " + (voiceName ?: "null"))
+            return TextToSpeech.ERROR
+        }
+        return try {
+            NepaliTtsEngine.initialize(applicationContext)
+            if (!NepaliTtsEngine.isAvailable(this, model)) {
+                saveLoadDiagnostic("failed", "आवाज स्थापना भएको छैन: $model")
+                return TextToSpeech.ERROR
+            }
+            NepaliTtsEngine.get(model)
+            NepaliTtsEngine.selectedVoice = model
+            saveLoadDiagnostic("success", "आवाज लोड सफल भयो: $voiceName")
+            Log.i(TAG, "Nepali voice loaded by name: $voiceName")
+            TextToSpeech.SUCCESS
+        } catch (error: Throwable) {
+            val detail = error.javaClass.simpleName + ": " + (error.message ?: "विवरण उपलब्ध छैन")
+            saveLoadDiagnostic("failed", detail)
+            Log.e(TAG, "Nepali voice load failed: $voiceName", error)
+            TextToSpeech.ERROR
+        }
+    }
+
     override fun onGetLanguage(): Array<String> = arrayOf("ne", "NP", "")
 
     override fun onGetVoices(): List<Voice> {
