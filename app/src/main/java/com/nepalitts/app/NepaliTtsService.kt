@@ -178,7 +178,7 @@ class NepaliTtsService : TextToSpeechService() {
             tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
-                val bytes = Pcm16Encoder.convert(samples)
+                val bytes = Pcm16Encoder.convert(samples, request.volume)
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
                     val count = minOf(maxChunkSize, bytes.size - offset)
