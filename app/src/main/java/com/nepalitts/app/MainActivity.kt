@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,6 +36,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val modelInstallInProgress = AtomicBoolean(false)
     // Keep TalkBack informed of meaningful download milestones without speaking every 1% update.
     private var lastAnnouncedDownloadPercent = -10
+    private var speechVolume = 1.0f
 
     // Give TalkBack priority as soon as the user swipes to an accessible control.
     // This prevents app speech from masking the screen reader's announcement.
@@ -62,6 +64,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, 16, 0, 16)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
+        speechVolume = getSharedPreferences("nepali_tts_settings", Context.MODE_PRIVATE)
+            .getFloat("speech_volume", 1.0f).coerceIn(0.0f, 1.0f)
         input = EditText(this).apply {
             hint = "यहाँ नेपाली लेख्नुहोस्"
             textSize = 20f
@@ -83,6 +87,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             contentDescription = "नेपाली TTS एप"
         }
 
+        val volumeLabel = TextView(this).apply {
+            text = "नेपाली आवाजको स्तर"
+            textSize = 18f
+            contentDescription = "नेपाली आवाजको स्तर मिलाउने नियन्त्रण"
+        }
+        val volumeSlider = SeekBar(this).apply {
+            max = 100
+            progress = (speechVolume * 100).toInt()
+            contentDescription = "नेपाली आवाजको स्तर " + progress + " प्रतिशत"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    speechVolume = (progress / 100.0f).coerceIn(0.0f, 1.0f)
+                    contentDescription = "नेपाली आवाजको स्तर " + progress + " प्रतिशत"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    getSharedPreferences("nepali_tts_settings", Context.MODE_PRIVATE)
+                        .edit().putFloat("speech_volume", speechVolume).apply()
+                    announce("नेपाली आवाजको स्तर " + (speechVolume * 100).toInt() + " प्रतिशतमा राखियो।")
+                }
+            })
+        }
+
         val speakButton = Button(this).apply {
             text = "नेपालीमा पढ्नुहोस्"
             textSize = 20f
@@ -98,10 +125,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     !engineReady || tts == null -> announce("TTS सेवा अझै सुरु भएको छैन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
                     !nepaliReady -> announce("नेपाली आवाज यो TTS इन्जिनमा उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
                     else -> {
+                        val speechParams = Bundle().apply {
+                            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, speechVolume)
+                        }
                         val result = tts?.speak(
                             spokenText,
                             TextToSpeech.QUEUE_FLUSH,
-                            null,
+                            speechParams,
                             "nepali_speech"
                         ) ?: TextToSpeech.ERROR
                         if (result == TextToSpeech.SUCCESS) {
@@ -198,6 +228,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(input, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        layout.addView(volumeLabel, fullWidthParams())
+        layout.addView(volumeSlider, fullWidthParams())
         layout.addView(speakButton, fullWidthParams())
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installChitwanButton, fullWidthParams())
