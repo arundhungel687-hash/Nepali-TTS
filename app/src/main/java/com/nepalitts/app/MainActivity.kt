@@ -110,6 +110,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             })
         }
 
+        val pronunciationTestButton = Button(this).apply {
+            text = "उच्चारण परीक्षण पाठ राख्नुहोस्"
+            textSize = 18f
+            contentDescription = "नेपाली उच्चारण जाँच गर्न नमुना पाठ लेख्ने ठाउँमा राख्नुहोस्"
+            setOnClickListener {
+                input.setText(PRONUNCIATION_TEST_TEXT)
+                input.setSelection(input.text.length)
+                announce("उच्चारण परीक्षणका लागि नमुना पाठ राखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
+            }
+        }
+
         val speakButton = Button(this).apply {
             text = "नेपालीमा पढ्नुहोस्"
             textSize = 20f
@@ -230,6 +241,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ))
         layout.addView(volumeLabel, fullWidthParams())
         layout.addView(volumeSlider, fullWidthParams())
+        layout.addView(pronunciationTestButton, fullWidthParams())
         layout.addView(speakButton, fullWidthParams())
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installChitwanButton, fullWidthParams())
@@ -471,6 +483,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 onError(utteranceId)
             }
         })
+    }
+
+    companion object {
+        /**
+         * A repeatable Nepali pronunciation sample covering common conjuncts,
+         * retroflex/aspirated sounds, nasal forms, punctuation and numerals.
+         * This is a user-facing listening check, not a claim of perfect output.
+         */
+        private const val PRONUNCIATION_TEST_TEXT =
+            "आज चितवनको भरतपुरमा बिहान घाम लागेको छ। " +
+            "क्षेत्र, ज्ञान, श्रम, शिक्षा र स्वास्थ्य हाम्रो जीवनका महत्त्वपूर्ण आधार हुन्। " +
+            "कृपया आफ्नो पुस्तक खोल्नुहोस्, प्रश्न ध्यानपूर्वक पढ्नुहोस् र उत्तर स्पष्टसँग लेख्नुहोस्। " +
+            "त्रिशूली नदी, दृष्टिविहीन विद्यार्थी, सञ्चार प्रविधि र प्राकृतिक वातावरणबारे चर्चा गरौँ। " +
+            "नेपालमा ७ प्रदेश र ७७ जिल्ला छन्। धन्यवाद!"
     }
 
     override fun onDestroy() {
