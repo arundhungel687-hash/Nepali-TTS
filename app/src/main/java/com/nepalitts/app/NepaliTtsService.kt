@@ -179,7 +179,11 @@ class NepaliTtsService : TextToSpeechService() {
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
                 // Boost quiet model output gently; the soft limiter prevents harsh peaks.
-                val bytes = Pcm16Encoder.convert(samples, gain = 1.8f)
+                val bytes = Pcm16Encoder.convert(
+                    samples,
+                    volume = (request.volume / 100.0f).coerceIn(0.0f, 1.0f),
+                    gain = 1.8f
+                )
                 var offset = 0
                 while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
                     val count = minOf(maxChunkSize, bytes.size - offset)
