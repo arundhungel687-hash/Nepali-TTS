@@ -450,10 +450,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         engineReady = true
-        // Use Android's accessibility audio usage so screen-reader speech can coordinate with app speech.
+        // This TextToSpeech instance is only the app's own preview/playback.
+        // Use the media volume for predictable user-controlled loudness.
+        // System TalkBack requests still carry their own accessibility attributes
+        // directly to NepaliTtsService and are not changed by this client setting.
         tts?.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
