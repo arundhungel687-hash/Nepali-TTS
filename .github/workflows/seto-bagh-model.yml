@@ -11,7 +11,7 @@ on:
       - .github/workflows/seto-bagh-model.yml
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   prepare:
@@ -51,6 +51,20 @@ jobs:
           tar -cjf Seto-Bagh-Sherpa-ONNX.tar.bz2 -C seto-bagh .
           sha256sum Seto-Bagh-Sherpa-ONNX.tar.bz2 | tee Seto-Bagh-Sherpa-ONNX.sha256
           ls -lh Seto-Bagh-Sherpa-ONNX.tar.bz2
+
+      - name: Publish pinned model bundle release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: seto-bagh-model-v1
+          name: Seto Bagh Nepali TTS model v1
+          body: |
+            Converted and validated Sherpa-ONNX VITS model for Seto Bagh Nepali TTS.
+            Source revision: Wiseyak/piper_tts@a8e7062
+            Archive SHA-256: a3aa8c7b7e354ce7cd68b15d1914b867cbde79f3753a57d854766086dfc8b92c
+            Contains model, tokens, and eSpeak NG data. Voice samples are attached to the workflow artifact.
+          files: Seto-Bagh-Sherpa-ONNX.tar.bz2
+          fail_on_unmatched_files: true
+          make_latest: false
 
       - name: Upload converted model bundle and speaker samples
         uses: actions/upload-artifact@v4
