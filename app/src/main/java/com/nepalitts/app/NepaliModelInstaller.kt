@@ -23,7 +23,9 @@ object NepaliModelInstaller {
         val archiveUrl: String,
         val archiveBytes: Long,
         val archiveSha256: String,
-        val modelFile: String
+        val modelFile: String,
+        val requiresEspeakData: Boolean = false,
+        val requiresMetadata: Boolean = true
     )
 
     val CHITWAN = Model(
@@ -39,6 +41,16 @@ object NepaliModelInstaller {
         80242801L,
         "73c1e093451867779ec2b55cc3666de2db058019a2e7760e8c8f294a42caca2a",
         "ne_NP-google-medium.onnx"
+    )
+
+    val SETO_BAGH = Model(
+        "seto-bagh",
+        "https://github.com/arundhungel687-hash/Nepali-TTS/releases/download/seto-bagh-model-v1/Seto-Bagh-Sherpa-ONNX.tar.bz2",
+        83373625L,
+        "a3aa8c7b7e354ce7cd68b15d1914b867cbde79f3753a57d854766086dfc8b92c",
+        "ne-seto_bagh-medium.onnx",
+        requiresEspeakData = true,
+        requiresMetadata = false
     )
 
     private val markerName = ".verified_archive_sha256"
@@ -57,7 +69,8 @@ object NepaliModelInstaller {
         return archiveVerified &&
             onnx.isFile && onnx.length() > 0L &&
             tokens.isFile && tokens.length() > 0L &&
-            metadata.isFile && metadata.length() > 0L
+            (!model.requiresMetadata || (metadata.isFile && metadata.length() > 0L)) &&
+            (!model.requiresEspeakData || File(dir, "espeak-ng-data/phondata").isFile)
     }
 
     fun install(context: Context, model: Model, progress: (String) -> Unit) {
@@ -96,7 +109,10 @@ object NepaliModelInstaller {
             val metadata = File(staging, model.modelFile + ".json")
             check(onnx.isFile && onnx.length() > 0L) { "ONNX मोडेल फाइल खाली वा अनुपस्थित छ" }
             check(tokens.isFile && tokens.length() > 0L) { "tokens.txt फाइल भेटिएन" }
-            check(metadata.isFile && metadata.length() > 0L) { "मोडेल metadata भेटिएन" }
+            if (model.requiresMetadata) check(metadata.isFile && metadata.length() > 0L) { "मोडेल metadata भेटिएन" }
+            if (model.requiresEspeakData) check(File(staging, "espeak-ng-data/phondata").isFile) {
+                "Seto Bagh का लागि eSpeak डाटा अपूरो छ"
+            }
             File(staging, markerName).writeText(model.archiveSha256)
 
             progress("मोडेल फोनमा सुरक्षित हुँदैछ")
@@ -209,7 +225,29 @@ object NepaliModelInstaller {
                     while (true) {
                         val entry = tar.nextTarEntry ?: break
                         if (!entry.isFile) continue
-                        val name = entry.name.substringAfterLast('/')
+                        val normalizedEntry = entry.name.removePrefix("./")
+                        if (model.requiresEspeakData && normalizedEntry.startsWith("espeak-ng-data/")) {
+                            val relative = normalizedEntry.removePrefix("espeak-ng-data/")
+                            if (relative.isNotBlank()) {
+                                val output = File(destination, "espeak-ng-data/$relative")
+                                val rootPath = destination.canonicalPath + File.separator
+                                check(output.canonicalPath.startsWith(rootPath)) { "Archive मा असुरक्षित path भेटियो" }
+                                output.parentFile?.mkdirs()
+                                FileOutputStream(output).use { stream ->
+                                    var remaining = entry.size
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (remaining > 0L) {
+                                        val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                        if (count < 0) throw java.io.IOException("eSpeak archive entry अपूरो छ")
+                                        stream.write(buffer, 0, count)
+                                        remaining -= count.toLong()
+                                    }
+                                    stream.fd.sync()
+                                }
+                            }
+                            continue
+                        }
+                        val name = normalizedEntry.substringAfterLast('/')
                         val outputName = when (name) {
                             model.modelFile -> { foundModel = true; model.modelFile }
                             "tokens.txt" -> { foundTokens = true; "tokens.txt" }
