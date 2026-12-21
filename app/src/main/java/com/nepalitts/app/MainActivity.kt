@@ -467,7 +467,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val loadState = loadPrefs.getString("load_state", "अहिलेसम्म सेवा लोड विवरण दिएको छैन")
         val loadDetail = loadPrefs.getString("load_detail", "विवरण छैन")
         val selected = NepaliTtsEngine.selectedVoice
-        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। चयन गरिएको मोडेल: $selected। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको नेपाली TTS इन्जिनका आवाज: $voiceList। setVoice नतिजा: $lastSetVoiceResult। setLanguage नतिजा: $lastSetLanguageResult। मोडेल लोड अवस्था: $loadState। मोडेल लोड विवरण: $loadDetail। निष्कर्ष: $languageState।"
+        return "TTS जाँच विवरण। फोनको पूर्वनिर्धारित इन्जिन: $defaultName। एपले प्रयोग गर्न खोजेको इन्जिन: $nepaliEnginePackage। चयन गरिएको मोडेल: $selected। Seto Bagh आवाज नम्बर: ${NepaliTtsEngine.setoBaghSpeakerId + 1}। इन्स्टल भएका इन्जिन: $installed। चयन गरिएको नेपाली TTS इन्जिनका आवाज: $voiceList। setVoice नतिजा: $lastSetVoiceResult। setLanguage नतिजा: $lastSetLanguageResult। मोडेल लोड अवस्था: $loadState। मोडेल लोड विवरण: $loadDetail। निष्कर्ष: $languageState।"
     }
 
     private fun findNepaliVoice(): Boolean {
