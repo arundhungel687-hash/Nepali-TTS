@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
-    // Use eSpeak NG directly; leave the phone's IBM default unchanged.
+    // Use the app's offline Nepali engine; leave the phone's IBM default unchanged.
     private val nepaliEnginePackage = "com.nepalitts.app"
     private lateinit var input: EditText
     private lateinit var status: TextView
