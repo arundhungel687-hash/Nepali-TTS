@@ -26,12 +26,13 @@ internal object NepaliTtsEngine {
     private var phonemizerReady = false
     @Volatile private var selectedVoiceValue: String = VOICE_CHITWAN
     @Volatile private var googleSpeakerIdValue: Int = 0
+    @Volatile private var setoBaghSpeakerIdValue: Int = 0
 
     /** Persist voice selection so Android/TalkBack engine restarts keep the user's choice. */
     var selectedVoice: String
         get() = selectedVoiceValue
         set(value) {
-            if (value != VOICE_CHITWAN && value != VOICE_GOOGLE) return
+            if (value !in setOf(VOICE_CHITWAN, VOICE_GOOGLE, VOICE_SETO_BAGH)) return
             selectedVoiceValue = value
             context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 ?.edit()?.putString(KEY_SELECTED_VOICE, value)?.apply()
@@ -49,14 +50,26 @@ internal object NepaliTtsEngine {
 
     const val VOICE_CHITWAN = "chitwan"
     const val VOICE_GOOGLE = "google"
+    const val VOICE_SETO_BAGH = "seto-bagh"
+
+    /** Seto Bagh has 18 speaker IDs, persisted independently of the model choice. */
+    var setoBaghSpeakerId: Int
+        get() = setoBaghSpeakerIdValue
+        set(value) {
+            val safeValue = value.coerceIn(0, 17)
+            setoBaghSpeakerIdValue = safeValue
+            context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                ?.edit()?.putInt(KEY_SETO_BAGH_SPEAKER, safeValue)?.apply()
+        }
 
     fun initialize(appContext: Context) = synchronized(lock) {
         if (context == null) {
             context = appContext.applicationContext
             val preferences = context!!.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             selectedVoiceValue = preferences.getString(KEY_SELECTED_VOICE, VOICE_CHITWAN)
-                ?.takeIf { it == VOICE_CHITWAN || it == VOICE_GOOGLE } ?: VOICE_CHITWAN
+                ?.takeIf { it == VOICE_CHITWAN || it == VOICE_GOOGLE || it == VOICE_SETO_BAGH } ?: VOICE_CHITWAN
             googleSpeakerIdValue = preferences.getInt(KEY_GOOGLE_SPEAKER, 0).coerceIn(0, 17)
+            setoBaghSpeakerIdValue = preferences.getInt(KEY_SETO_BAGH_SPEAKER, 0).coerceIn(0, 17)
         }
         if (!phonemizerReady) {
             piperPhonemizeInitialize(context!!)
@@ -75,6 +88,9 @@ internal object NepaliTtsEngine {
             VOICE_GOOGLE -> NepaliModelInstaller.isInstalled(
                 appContext, NepaliModelInstaller.GOOGLE
             )
+            VOICE_SETO_BAGH -> NepaliModelInstaller.isInstalled(
+                appContext, NepaliModelInstaller.SETO_BAGH
+            )
             else -> false
         }
     }
@@ -82,8 +98,12 @@ internal object NepaliTtsEngine {
     fun get(model: String): OfflineTts = synchronized(lock) {
         engines[model]?.let { return@synchronized it }
         val base = File(context!!.filesDir, "voices/$model")
-        val onnxName = if (model == VOICE_CHITWAN)
-            "ne_NP-chitwan-medium.onnx" else "ne_NP-google-medium.onnx"
+        val onnxName = when (model) {
+            VOICE_CHITWAN -> "ne_NP-chitwan-medium.onnx"
+            VOICE_GOOGLE -> "ne_NP-google-medium.onnx"
+            VOICE_SETO_BAGH -> "ne-seto_bagh-medium.onnx"
+            else -> error("Unknown Nepali voice model: $model")
+        }
         val onnx = findFile(base, onnxName)
             ?: error("Nepali voice model is not installed: $model")
         val tokens = findFile(base, "tokens.txt")
@@ -95,7 +115,8 @@ internal object NepaliTtsEngine {
             model = OfflineTtsModelConfig(
                 vits = OfflineTtsVitsModelConfig(
                     model = onnx.absolutePath,
-                    tokens = tokens.absolutePath
+                    tokens = tokens.absolutePath,
+                    dataDir = if (model == VOICE_SETO_BAGH) File(base, "espeak-ng-data").absolutePath else ""
                 ),
                 numThreads = 2,
                 provider = "cpu"
@@ -136,6 +157,7 @@ internal object NepaliTtsEngine {
     private const val PREFERENCES = "nepali_tts_preferences"
     private const val KEY_SELECTED_VOICE = "selected_voice"
     private const val KEY_GOOGLE_SPEAKER = "google_speaker_id"
+    private const val KEY_SETO_BAGH_SPEAKER = "seto_bagh_speaker_id"
 
     private fun findFile(root: File, name: String): File? {
         if (!root.exists()) return null
