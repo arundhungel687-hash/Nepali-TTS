@@ -48,7 +48,7 @@ jobs:
       - name: Package converted model and sample recordings
         run: |
           rm -f seto-bagh/ne-seto_bagh-medium.onnx.json seto-bagh/espeak-ng-data.tar.bz2
-          tar -cjf Seto-Bagh-Sherpa-ONNX.tar.bz2 -C seto-bagh .
+          tar --sort=name --mtime="UTC 2026-01-01" --owner=0 --group=0 --numeric-owner --exclude="speaker-*.wav" -cjf Seto-Bagh-Sherpa-ONNX.tar.bz2 -C seto-bagh .
           sha256sum Seto-Bagh-Sherpa-ONNX.tar.bz2 | tee Seto-Bagh-Sherpa-ONNX.sha256
           ls -lh Seto-Bagh-Sherpa-ONNX.tar.bz2
 
@@ -65,6 +65,7 @@ jobs:
           files: Seto-Bagh-Sherpa-ONNX.tar.bz2
           fail_on_unmatched_files: true
           make_latest: false
+          overwrite_files: true
 
       - name: Upload converted model bundle and speaker samples
         uses: actions/upload-artifact@v4
