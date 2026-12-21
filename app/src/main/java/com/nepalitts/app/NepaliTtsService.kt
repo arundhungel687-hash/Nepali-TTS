@@ -183,10 +183,9 @@ class NepaliTtsService : TextToSpeechService() {
                 NepaliTtsEngine.VOICE_SETO_BAGH -> NepaliTtsEngine.setoBaghSpeakerId.coerceIn(0, 17)
                 else -> 0
             }
-            // Seto Bagh is a converted Piper VITS model with embedded eSpeak metadata.
-            // Sherpa can phonemize its raw Nepali text directly using the installed dataDir.
-            val phonemes = if (voice == NepaliTtsEngine.VOICE_SETO_BAGH) null
-                else NepaliTtsEngine.phonemes(tts, text)
+            // All models use the same offline Piper Nepali phonemizer. Seto Bagh's
+            // token vocabulary requires symbol strings; Chitwan/Google accept codepoints.
+            val phonemes = NepaliTtsEngine.phonemes(tts, text)
             if (cancelled.get()) return
 
             val startResult = callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
@@ -198,10 +197,18 @@ class NepaliTtsService : TextToSpeechService() {
             // to a complete sample, including when Android reports an odd buffer size.
             val maxChunkSize = callback.maxBufferSize and -2
             check(maxChunkSize >= 2) { "Android TTS callback buffer is too small" }
-            val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
+            val generation = if (voice == NepaliTtsEngine.VOICE_SETO_BAGH) {
+                val tokenSentences = Array(phonemes.size) { sentenceIndex ->
+                    Array(phonemes[sentenceIndex].size) { tokenIndex ->
+                        String(Character.toChars(phonemes[sentenceIndex][tokenIndex]))
+                    }
+                }
+                GenerationConfig(sid = speaker, speed = speed, tokens = tokenSentences)
+            } else {
+                GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
+            }
             var totalSamples = 0L
-            val generationText = if (phonemes == null) text else ""
-            tts.generateWithConfigAndCallback(generationText, generation) { samples ->
+            tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
                 // Boost quiet model output gently; the soft limiter prevents harsh peaks.
