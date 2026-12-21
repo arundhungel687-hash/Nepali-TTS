@@ -46,8 +46,8 @@ object NepaliModelInstaller {
     val SETO_BAGH = Model(
         "seto-bagh",
         "https://github.com/arundhungel687-hash/Nepali-TTS/releases/download/seto-bagh-model-v1/Seto-Bagh-Sherpa-ONNX.tar.bz2",
-        83373625L,
-        "a3aa8c7b7e354ce7cd68b15d1914b867cbde79f3753a57d854766086dfc8b92c",
+        80424929L,
+        "4991ebe1ee4e089c04a82c06028bcfc44e70378c46ab93a96745cb9caa772461",
         "ne-seto_bagh-medium.onnx",
         requiresEspeakData = true,
         requiresMetadata = false
