@@ -7,6 +7,7 @@ on:
       - seto-bagh-model-prototype
     paths:
       - scripts/prepare_seto_bagh.py
+      - scripts/test_seto_bagh.py
       - .github/workflows/seto-bagh-model.yml
 
 permissions:
@@ -24,10 +25,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install conversion and test tools
+      - name: Install conversion and inference tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install onnx==1.17.0 sherpa-onnx
+          python -m pip install onnx==1.17.0 sherpa-onnx soundfile
+          python -m pip install piper-phonemize -f https://k2-fsa.github.io/icefall/piper_phonemize.html
 
       - name: Convert pinned Piper model
         run: python scripts/prepare_seto_bagh.py
@@ -40,30 +42,24 @@ jobs:
           tar -xjf seto-bagh/espeak-ng-data.tar.bz2 -C seto-bagh
           test -d seto-bagh/espeak-ng-data
 
-      - name: Run Sherpa-ONNX synthesis smoke test
-        run: |
-          sherpa-onnx-offline-tts \
-            --vits-model=seto-bagh/ne-seto_bagh-medium.onnx \
-            --vits-tokens=seto-bagh/tokens.txt \
-            --vits-data-dir=seto-bagh/espeak-ng-data \
-            --output-filename=seto-bagh/smoke-test.wav \
-            "नमस्कार। मेरो नाम नेपाली हो। आज मौसम राम्रो छ।"
-          test -s seto-bagh/smoke-test.wav
-          file seto-bagh/smoke-test.wav
+      - name: Synthesize samples from selected speakers
+        run: python scripts/test_seto_bagh.py
 
-      - name: Package verified model
+      - name: Package converted model and sample recordings
         run: |
-          rm -f seto-bagh/ne-seto_bagh-medium.onnx.json seto-bagh/espeak-ng-data.tar.bz2 seto-bagh/smoke-test.wav
+          rm -f seto-bagh/ne-seto_bagh-medium.onnx.json seto-bagh/espeak-ng-data.tar.bz2
           tar -cjf Seto-Bagh-Sherpa-ONNX.tar.bz2 -C seto-bagh .
           sha256sum Seto-Bagh-Sherpa-ONNX.tar.bz2 | tee Seto-Bagh-Sherpa-ONNX.sha256
           ls -lh Seto-Bagh-Sherpa-ONNX.tar.bz2
 
-      - name: Upload converted model bundle
+      - name: Upload converted model bundle and speaker samples
         uses: actions/upload-artifact@v4
         with:
           name: Seto-Bagh-Sherpa-ONNX-model
           path: |
             Seto-Bagh-Sherpa-ONNX.tar.bz2
             Seto-Bagh-Sherpa-ONNX.sha256
+            seto-bagh/speaker-*.wav
+            seto-bagh/MODEL-SOURCE.txt
           if-no-files-found: error
           retention-days: 7
