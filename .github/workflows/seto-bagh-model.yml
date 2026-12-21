@@ -60,7 +60,7 @@ jobs:
           body: |
             Converted and validated Sherpa-ONNX VITS model for Seto Bagh Nepali TTS.
             Source revision: Wiseyak/piper_tts@a8e7062
-            Archive SHA-256: a3aa8c7b7e354ce7cd68b15d1914b867cbde79f3753a57d854766086dfc8b92c
+            Archive SHA-256: 4991ebe1ee4e089c04a82c06028bcfc44e70378c46ab93a96745cb9caa772461
             Contains model, tokens, and eSpeak NG data. Voice samples are attached to the workflow artifact.
           files: Seto-Bagh-Sherpa-ONNX.tar.bz2
           fail_on_unmatched_files: true
