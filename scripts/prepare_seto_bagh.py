@@ -51,7 +51,7 @@ model = onnx.load(str(MODEL))
 metadata = {
     "model_type": "vits",
     "comment": "piper",
-    "language": config["language"]["name_english"],
+    "language": config.get("language", {}).get("name_english", "Nepali"),
     "voice": config["espeak"]["voice"],
     "has_espeak": 1,
     "n_speakers": config["num_speakers"],
