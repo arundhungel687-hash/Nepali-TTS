@@ -196,6 +196,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+        val setoBaghMaleButton = Button(this).apply {
+            text = "Seto Bagh पुरुष आवाज चयन गर्नुहोस्"
+            textSize = 18f
+            contentDescription = "Seto Bagh को पुरुष आवाज नम्बर १ चयन गर्नुहोस्"
+            setOnClickListener {
+                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_SETO_BAGH)) {
+                    announce("Seto Bagh आवाज पहिले स्थापना गर्नुहोस्।")
+                } else {
+                    NepaliTtsEngine.setoBaghSpeakerId = 0
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_SETO_BAGH
+                    restartNepaliEngine("Seto Bagh पुरुष आवाज चयन भयो।")
+                }
+            }
+        }
+        val setoBaghFemaleButton = Button(this).apply {
+            text = "Seto Bagh महिला आवाज चयन गर्नुहोस्"
+            textSize = 18f
+            contentDescription = "Seto Bagh को महिला आवाज नम्बर ३ चयन गर्नुहोस्"
+            setOnClickListener {
+                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_SETO_BAGH)) {
+                    announce("Seto Bagh आवाज पहिले स्थापना गर्नुहोस्।")
+                } else {
+                    NepaliTtsEngine.setoBaghSpeakerId = 2
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_SETO_BAGH
+                    restartNepaliEngine("Seto Bagh महिला आवाज चयन भयो।")
+                }
+            }
+        }
         val maleVoiceButton = Button(this).apply {
             text = "पुरुष आवाज चयन गर्नुहोस्"
             textSize = 18f
@@ -275,6 +303,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
         layout.addView(setoBaghVariantButton, fullWidthParams())
+        layout.addView(setoBaghMaleButton, fullWidthParams())
+        layout.addView(setoBaghFemaleButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
         val developerCredit = TextView(this).apply {
             text = "App Develop by: arun dhungel"
