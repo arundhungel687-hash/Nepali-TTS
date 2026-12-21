@@ -26,8 +26,8 @@ android {
         applicationId = "com.nepalitts.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.0-alpha01"
+        versionCode = 4
+        versionName = "2.0.0-alpha02"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
