@@ -55,11 +55,20 @@ class NepaliTtsService : TextToSpeechService() {
      * (for example ne-NP-chitwan). Resolve them explicitly so Android does not
      * reject setVoice() while the voice is visible in onGetVoices().
      */
-    private fun modelForVoiceName(voiceName: String?): String? = when (voiceName) {
-        "ne-NP-chitwan" -> NepaliTtsEngine.VOICE_CHITWAN
-        "ne-NP-google" -> NepaliTtsEngine.VOICE_GOOGLE
+    private fun modelForVoiceName(voiceName: String?): String? = when {
+        voiceName == "ne-NP-chitwan" -> NepaliTtsEngine.VOICE_CHITWAN
+        voiceName == "ne-NP-google" -> NepaliTtsEngine.VOICE_GOOGLE
+        voiceName?.matches(Regex("ne-NP-seto-bagh-[0-9]{2}")) == true -> NepaliTtsEngine.VOICE_SETO_BAGH
         else -> null
     }
+
+    private fun speakerForVoiceName(voiceName: String?): Int? =
+        if (voiceName?.startsWith("ne-NP-seto-bagh-") == true)
+            voiceName.substringAfterLast("-").toIntOrNull()?.takeIf { it in 0..17 }
+        else null
+
+    private fun setoBaghVoiceName(speaker: Int = NepaliTtsEngine.setoBaghSpeakerId): String =
+        "ne-NP-seto-bagh-" + speaker.coerceIn(0, 17).toString().padStart(2, '0')
 
     override fun onIsValidVoiceName(voiceName: String?): Int {
         val model = modelForVoiceName(voiceName)
@@ -83,6 +92,7 @@ class NepaliTtsService : TextToSpeechService() {
             }
             NepaliTtsEngine.get(model)
             NepaliTtsEngine.selectedVoice = model
+            speakerForVoiceName(voiceName)?.let { NepaliTtsEngine.setoBaghSpeakerId = it }
             saveLoadDiagnostic("success", "आवाज लोड सफल भयो: $voiceName")
             Log.i(TAG, "Nepali voice loaded by name: $voiceName")
             TextToSpeech.SUCCESS
@@ -104,6 +114,11 @@ class NepaliTtsService : TextToSpeechService() {
             if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_GOOGLE)) {
                 add(Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
             }
+            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_SETO_BAGH)) {
+                for (speaker in 0..17) {
+                    add(Voice(setoBaghVoiceName(speaker), Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+                }
+            }
         }
         return installed
     }
@@ -111,8 +126,11 @@ class NepaliTtsService : TextToSpeechService() {
     private fun resolveInstalledVoice(): String? {
         val selected = NepaliTtsEngine.selectedVoice
         if (NepaliTtsEngine.isAvailable(this, selected)) return selected
-        val fallback = listOf(NepaliTtsEngine.VOICE_CHITWAN, NepaliTtsEngine.VOICE_GOOGLE)
-            .firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
+        val fallback = listOf(
+            NepaliTtsEngine.VOICE_CHITWAN,
+            NepaliTtsEngine.VOICE_GOOGLE,
+            NepaliTtsEngine.VOICE_SETO_BAGH
+        ).firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
         if (fallback != null) NepaliTtsEngine.selectedVoice = fallback
         return fallback
     }
@@ -122,6 +140,7 @@ class NepaliTtsService : TextToSpeechService() {
         return when (resolveInstalledVoice()) {
             NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
             NepaliTtsEngine.VOICE_CHITWAN -> "ne-NP-chitwan"
+            NepaliTtsEngine.VOICE_SETO_BAGH -> setoBaghVoiceName()
             else -> ""
         }
     }
@@ -159,9 +178,15 @@ class NepaliTtsService : TextToSpeechService() {
 
             val rate = runCatching { request.speechRate }.getOrDefault(100)
             val speed = (rate / 100.0f).coerceIn(0.5f, 2.0f)
-            val speaker = if (voice == NepaliTtsEngine.VOICE_GOOGLE)
-                NepaliTtsEngine.googleSpeakerId.coerceIn(0, 17) else 0
-            val phonemes = NepaliTtsEngine.phonemes(tts, text)
+            val speaker = when (voice) {
+                NepaliTtsEngine.VOICE_GOOGLE -> NepaliTtsEngine.googleSpeakerId.coerceIn(0, 17)
+                NepaliTtsEngine.VOICE_SETO_BAGH -> NepaliTtsEngine.setoBaghSpeakerId.coerceIn(0, 17)
+                else -> 0
+            }
+            // Seto Bagh is a converted Piper VITS model with embedded eSpeak metadata.
+            // Sherpa can phonemize its raw Nepali text directly using the installed dataDir.
+            val phonemes = if (voice == NepaliTtsEngine.VOICE_SETO_BAGH) null
+                else NepaliTtsEngine.phonemes(tts, text)
             if (cancelled.get()) return
 
             val startResult = callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
@@ -175,7 +200,8 @@ class NepaliTtsService : TextToSpeechService() {
             check(maxChunkSize >= 2) { "Android TTS callback buffer is too small" }
             val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
             var totalSamples = 0L
-            tts.generateWithConfigAndCallback("", generation) { samples ->
+            val generationText = if (phonemes == null) text else ""
+            tts.generateWithConfigAndCallback(generationText, generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0
                 if (samples.isEmpty()) return@generateWithConfigAndCallback 1
                 // Boost quiet model output gently; the soft limiter prevents harsh peaks.
