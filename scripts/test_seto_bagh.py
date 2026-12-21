@@ -23,7 +23,7 @@ phoneme_sentences = phonemize_espeak(text, "ne")
 if not phoneme_sentences or not any(phoneme_sentences):
     raise RuntimeError("eSpeak did not produce Nepali phonemes")
 token_sentences = [[symbol for symbol in sentence] for sentence in phoneme_sentences]
-for sid in [0, 1, 2, 3, 4, 5, 6, 7, 17]:
+for sid in range(18):
     generation = sherpa_onnx.GenerationConfig()
     generation.sid = sid
     generation.speed = 1.0
