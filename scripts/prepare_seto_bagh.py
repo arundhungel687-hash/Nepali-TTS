@@ -2,7 +2,6 @@
 """Convert the pinned Seto Bagh Piper model to Sherpa-ONNX format."""
 import hashlib
 import json
-import os
 import pathlib
 import urllib.request
 
@@ -27,7 +26,11 @@ for path, url in FILES.items():
                 break
             output.write(chunk)
 
-actual = hashlib.sha256(MODEL.read_bytes()).hexdigest()
+digest = hashlib.sha256()
+with MODEL.open("rb") as source:
+    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+        digest.update(chunk)
+actual = digest.hexdigest()
 if actual != EXPECTED_SHA256:
     raise SystemExit(f"Model SHA-256 mismatch: expected {EXPECTED_SHA256}, got {actual}")
 
@@ -38,14 +41,13 @@ assert config["audio"]["sample_rate"] == 22050, "Unexpected sample rate"
 assert config["num_speakers"] == 18, "Unexpected speaker count"
 id_map = config["phoneme_id_map"]
 
-tokens = ROOT / "tokens.txt"
-with tokens.open("w", encoding="utf-8", newline="\n") as output:
+with (ROOT / "tokens.txt").open("w", encoding="utf-8", newline="\n") as output:
     for symbol, ids in id_map.items():
         if not isinstance(ids, list) or not ids:
             raise SystemExit(f"Invalid phoneme ID entry for {symbol!r}")
         output.write(f"{symbol} {int(ids[0])}\n")
 
-# Sherpa-ONNX expects these Piper metadata fields embedded in the ONNX model.
+# Embed the exact metadata expected by Sherpa-ONNX's Piper VITS loader.
 import onnx
 model = onnx.load(str(MODEL))
 del model.metadata_props[:]
@@ -64,13 +66,12 @@ for key, value in metadata.items():
     item.value = str(value)
 onnx.save(model, str(MODEL))
 
-# Record immutable upstream provenance alongside the converted model.
 (ROOT / "MODEL-SOURCE.txt").write_text(
     "Source: https://huggingface.co/Wiseyak/piper_tts\n"
     "ONNX revision: 9375697\n"
     "Config revision: a8e7062\n"
     f"Original ONNX SHA-256: {EXPECTED_SHA256}\n"
-    "License: OpenRAIL (review model license before redistribution)\n",
+    "License: OpenRAIL; check the upstream license before redistribution.\n",
     encoding="utf-8",
 )
 print("Seto Bagh conversion completed.")
