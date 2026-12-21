@@ -281,7 +281,7 @@ object NepaliModelInstaller {
                 }
             }
         }
-        check(foundModel && foundTokens && foundMetadata) {
+        check(foundModel && foundTokens && (!model.requiresMetadata || foundMetadata)) {
             "आवश्यक मोडेल फाइलहरू archive मा भेटिएनन्"
         }
     }
