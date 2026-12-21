@@ -3,7 +3,6 @@
 import pathlib
 import sherpa_onnx
 import soundfile as sf
-from piper_phonemize import phonemize_espeak
 
 root = pathlib.Path("seto-bagh")
 config = sherpa_onnx.OfflineTtsConfig(
@@ -19,16 +18,10 @@ config = sherpa_onnx.OfflineTtsConfig(
 )
 tts = sherpa_onnx.OfflineTts(config)
 text = "नमस्कार। मेरो नाम नेपाली हो। आज मौसम राम्रो छ। नेपाल हाम्रो सुन्दर देश हो।"
-phoneme_sentences = phonemize_espeak(text, "ne")
-if not phoneme_sentences or not any(phoneme_sentences):
-    raise RuntimeError("eSpeak did not produce Nepali phonemes")
-token_sentences = [[symbol for symbol in sentence] for sentence in phoneme_sentences]
 for sid in range(18):
-    generation = sherpa_onnx.GenerationConfig()
-    generation.sid = sid
-    generation.speed = 1.0
-    generation.tokens = token_sentences
-    audio = tts.generate("", generation)
+    # Exercise the same raw-text path used by the Android service. The model's
+    # embedded eSpeak metadata and data_dir perform Nepali phonemization.
+    audio = tts.generate(text=text, sid=sid, speed=1.0)
     if not audio.samples or audio.sample_rate != 22050:
         raise RuntimeError(f"Speaker {sid} returned invalid audio")
     output = root / f"speaker-{sid:02d}.wav"
