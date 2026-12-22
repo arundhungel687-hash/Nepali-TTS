@@ -99,12 +99,14 @@ internal object NepaliAksharaParser {
                     if (hasNukta) nuktaTransforms[base] ?: base else base
                 }.toMutableList()
 
-                if (!finalVirama && i < text.length) {
-                    val matra = matras[text.substring(i, i + 1)]
+                if (!finalVirama) {
+                    val matra = if (i < text.length) matras[text.substring(i, i + 1)] else null
                     if (matra != null) {
                         phones += matra.split(" ")
                         i++
                     } else {
+                        // Inherent vowel also applies to the final consonant
+                        // when it ends the input string.
                         phones += "ax"
                     }
                 }
