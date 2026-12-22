@@ -33,7 +33,23 @@ internal object MatchaNepaliTokenIds {
         "ch:", "chh:", "j:", "jh:", ".", "|"
     )
 
-    private fun unicodeSymbols(value: String): List<String> {\n        val out = ArrayList<String>()\n        var i = 0\n        while (i < value.length) {\n            val first = value[i]\n            if (Character.isHighSurrogate(first) && i + 1 < value.length && Character.isLowSurrogate(value[i + 1])) {\n                out += value.substring(i, i + 2)\n                i += 2\n            } else {\n                out += first.toString()\n                i += 1\n            }\n        }\n        return out\n    }\n\n    val symbols: List<String> by lazy {
+    private fun unicodeSymbols(value: String): List<String> {
+        val out = ArrayList<String>()
+        var i = 0
+        while (i < value.length) {
+            val first = value[i]
+            if (Character.isHighSurrogate(first) && i + 1 < value.length && Character.isLowSurrogate(value[i + 1])) {
+                out += value.substring(i, i + 2)
+                i += 2
+            } else {
+                out += first.toString()
+                i += 1
+            }
+        }
+        return out
+    }
+
+    val symbols: List<String> by lazy {
         val result = ArrayList<String>()
         result += PAD
         result += unicodeSymbols(PUNCTUATION)
