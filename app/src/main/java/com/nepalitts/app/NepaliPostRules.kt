@@ -13,21 +13,20 @@ internal object NepaliPostRules {
      * Collapse identical consonants joined by virama into a length-marked
      * phone (for example क्क: k k ax -> k: ax).
      *
-     * Only a directly repeated orthographic consonant across virama triggers
-     * this rule; repeated phones elsewhere in a word are left untouched.
+     * The prefix is parsed to locate each exact consonant pair in the phone
+     * list; unrelated repeated sounds elsewhere in the word are not changed.
      */
     fun applyGemination(text: String, basePhones: List<String>): List<String> {
-        if (!repeatedViramaConsonant.containsMatchIn(text)) return basePhones
+        val matches = repeatedViramaConsonant.findAll(text).toList()
+        if (matches.isEmpty()) return basePhones
         val result = basePhones.toMutableList()
-        var i = 0
-        while (i + 1 < result.size) {
-            if (result[i] == result[i + 1] && result[i] != "." &&
-                result[i].isNotBlank()) {
-                result[i] = result[i] + ":"
-                result.removeAt(i + 1)
-                i++
-            } else {
-                i++
+        for (match in matches.asReversed()) {
+            val prefix = text.substring(0, match.range.first)
+            val phoneIndex = NepaliAksharaParser.parseBasePhones(prefix).size
+            if (phoneIndex + 1 < result.size &&
+                result[phoneIndex] == result[phoneIndex + 1]) {
+                result[phoneIndex] = result[phoneIndex] + ":"
+                result.removeAt(phoneIndex + 1)
             }
         }
         return result
