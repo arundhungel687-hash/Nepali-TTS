@@ -35,6 +35,55 @@ class NepaliAksharaParserTest {
             NepaliAksharaParser.parseBasePhones("ईऐऔ"))
     }
 
+    @Test fun matchesPinnedUpstreamAksharaFixtureCases() {
+        val cases = listOf(
+            "क" to listOf("k", "ax"),
+            "का" to listOf("k", "aa"),
+            "क्" to listOf("k"),
+            "क्र" to listOf("k", "r", "ax"),
+            "र्क" to listOf("r", "k", "ax"),
+            "अँ" to listOf("axn"),
+            "अं" to listOf("axn"),
+            "आ" to listOf("aa"),
+            "इ" to listOf("i"),
+            "ई" to listOf("i"),
+            "उ" to listOf("u"),
+            "ऊ" to listOf("u"),
+            "ऋ" to listOf("r", "i"),
+            "ए" to listOf("e"),
+            "ऐ" to listOf("axj"),
+            "ओ" to listOf("o"),
+            "औ" to listOf("axw"),
+            "कि" to listOf("k", "i"),
+            "की" to listOf("k", "i"),
+            "कु" to listOf("k", "u"),
+            "कू" to listOf("k", "u"),
+            "के" to listOf("k", "e"),
+            "कै" to listOf("k", "axj"),
+            "को" to listOf("k", "o"),
+            "कौ" to listOf("k", "axw"),
+            "कं" to listOf("k", "axn"),
+            "कँ" to listOf("k", "axn"),
+            "कः" to listOf("k", "ax", "h"),
+            "क्क" to listOf("k", "k", "ax"),
+            "क्ष" to listOf("k", "s", "ax"),
+            "ज्ञ" to listOf("dz", "n", "ax"),
+            "श्रेष्ठ" to listOf("s", "r", "e", "s", "txh", "ax"),
+            "हिमाल" to listOf("h", "i", "m", "aa", "l", "ax"),
+            "नेपाल" to listOf("n", "e", "p", "aa", "l", "ax"),
+            "नमस्ते" to listOf("n", "ax", "m", "ax", "s", "t", "e"),
+            "क्क्र" to listOf("k", "k", "r", "ax"),
+            "फ़ोन" to listOf("f", "o", "n", "ax"),
+            "ज़िरो" to listOf("z", "i", "r", "o"),
+            "ङ" to listOf("ng", "ax"),
+            "ळ" to listOf("l", "ax")
+        )
+        cases.forEach { (word, expected) ->
+            assertEquals("upstream akshara fixture: $word", expected,
+                NepaliAksharaParser.parseBasePhones(word))
+        }
+    }
+
     @Test fun parsesIndependentVowels() {
         assertEquals(listOf("aa", "i", "u", "r", "i"), NepaliAksharaParser.parseBasePhones("आइउऋ"))
     }
