@@ -47,3 +47,12 @@ The Nepali phone inventory is also published in Ampixa `data/frontend/phones.tsv
 ## Current decision
 
 Proceed with a standalone proof of concept. Do **not** add the candidate to the production voice list, change the default engine, remove existing voices, or publish a new APK yet. The ONNX binary has not been downloaded and executed in this work session, and no Android inference result has been measured.
+
+
+## Token inventory verification update (2026-12-22)
+
+- The Android token adapter now has a unit test asserting that the complete ordered symbol inventory contains exactly 264 entries, matching the Nepali checkpoint card's declared `n_vocab=264`.
+- The adapter still accepts only already-phonemized phone tokens. It is not a Devanagari G2P implementation and must not be wired directly to user text.
+- The pinned Ampixa frontend's production path is lexicon-first, then suffix stripping, then rule-based akshara parsing and post-rules. Its lexicon is loaded from `data/frontend/candidates_lexicon.tsv`; the file's full content, provenance, license, and size must be audited before a faithful Android port can claim parity.
+- The parser/post-rule implementation depends on source spans, conjunct structure, contextual anusvara, diphthong contraction, gemination, compound schwa deletion, and final-schwa policy. A character-by-character mapping would not be an acceptable substitute.
+- Build #186 passed. Build #187 is running the new 264-entry vocabulary assertion; its result must be checked before considering the test gate closed.
