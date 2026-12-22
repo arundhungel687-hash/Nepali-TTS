@@ -1,0 +1,63 @@
+package com.nepalitts.app
+
+/**
+ * Deterministic integer normalizer for the Matcha Nepali frontend POC.
+ * Mirrors the pinned Ampixa frontend's integer-cardinal policy.
+ * Decimal, fraction, ordinal, date and currency normalization are not supported.
+ */
+internal object NepaliNumberNormalizer {
+    private val cardinal0To99 = listOf(
+        "शून्य", "एक", "दुई", "तीन", "चार", "पाँच", "छ", "सात", "आठ", "नौ",
+        "दश", "एघार", "बाह्र", "तेह्र", "चौध", "पन्ध्र", "सोह्र", "सत्र", "अठार", "उन्नाइस",
+        "बीस", "एक्काइस", "बाइस", "तेईस", "चौबिस", "पच्चिस", "छब्बिस", "सत्ताइस", "अठ्ठाईस", "उनन्तिस",
+        "तीस", "एकत्तिस", "बत्तिस", "तेत्तिस", "चौँतिस", "पैँतिस", "छत्तिस", "सैँतीस", "अठतीस", "उनन्चालीस",
+        "चालीस", "एकचालीस", "बयालीस", "त्रियालीस", "चवालीस", "पैँतालीस", "छयालीस", "सच्चालीस", "अठचालीस", "उनन्चास",
+        "पचास", "एकाउन्न", "बाउन्न", "त्रिपन्न", "चउन्न", "पचपन्न", "छपन्न", "सन्ताउन्न", "अन्ठाउन्न", "उनन्साठी",
+        "साठी", "एकसट्ठी", "बयसट्ठी", "त्रिसट्ठी", "चौंसट्ठी", "पैंसट्ठी", "छयसट्ठी", "सतसट्ठी", "अठसट्ठी", "उनन्सत्तरी",
+        "सत्तरी", "एकहत्तर", "बहत्तर", "त्रिहत्तर", "चौहत्तर", "पचहत्तर", "छयहत्तर", "सतहत्तर", "अठहत्तर", "उनासी",
+        "असी", "एकासी", "बयासी", "त्रियासी", "चौरासी", "पचासी", "छयासी", "सतासी", "अठासी", "उनान्नब्बे",
+        "नब्बे", "एकान्नब्बे", "बयानब्बे", "त्रियान्नब्बे", "चौरान्नब्बे", "पन्चानब्बे", "छयान्नब्बे", "सन्तान्नब्बे", "अन्ठान्नब्बे", "उनान्सय"
+    )
+    private val devanagariDigits = "०१२३४५६७८९"
+
+    fun cardinal(value: Long): List<String> {
+        require(value >= 0) { "Negative numbers are not supported" }
+        require(value <= 999_999_999_999L) { "Number is outside supported range" }
+        if (value < 100) return listOf(cardinal0To99[value.toInt()])
+        val unit: Long
+        val label: String
+        when {
+            value < 1_000 -> { unit = 100; label = "सय" }
+            value < 100_000 -> { unit = 1_000; label = "हजार" }
+            value < 10_000_000 -> { unit = 100_000; label = "लाख" }
+            else -> { unit = 10_000_000; label = "करोड" }
+        }
+        val head = value / unit
+        val remainder = value % unit
+        return cardinal(head) + listOf(label) + if (remainder == 0L) emptyList() else cardinal(remainder)
+    }
+
+    fun normalize(text: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            if (!isDigit(text[i])) {
+                out.append(text[i++])
+                continue
+            }
+            var value = 0L
+            while (i < text.length && isDigit(text[i])) {
+                val digit = digitValue(text[i])
+                require(value <= (Long.MAX_VALUE - digit) / 10) { "Number is too large" }
+                value = value * 10 + digit
+                i++
+            }
+            out.append(cardinal(value).joinToString(" "))
+        }
+        return out.toString()
+    }
+
+    private fun isDigit(ch: Char): Boolean = ch in '0'..'9' || ch in devanagariDigits
+    private fun digitValue(ch: Char): Int =
+        if (ch in '0'..'9') ch - '0' else devanagariDigits.indexOf(ch)
+}
