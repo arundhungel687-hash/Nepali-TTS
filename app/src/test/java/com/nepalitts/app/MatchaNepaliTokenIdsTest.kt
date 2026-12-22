@@ -33,7 +33,10 @@ class MatchaNepaliTokenIdsTest {
         assertEquals(257, symbols.indexOf("chh"))
         assertEquals(258, symbols.indexOf("jh"))
         assertEquals(259, symbols.indexOf("ch:"))
-        assertEquals(262, symbols.indexOf("."))
+        assertEquals(260, symbols.indexOf("chh:"))
+        assertEquals(261, symbols.indexOf("j:"))
+        assertEquals(262, symbols.indexOf("jh:"))
+        assertEquals(4, symbols.indexOf("."))
         assertEquals(263, symbols.indexOf("|"))
     }
 
