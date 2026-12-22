@@ -22,7 +22,7 @@ class NepaliAksharaParserTest {
 
     @Test fun precomposedAndDecomposedNuktaFormsMatch() {
         val decomposed = NepaliAksharaParser.parseBasePhones("फ़ज़")
-        val precomposed = NepaliAksharaParser.parseBasePhones("\\u095E\\u095B")
+        val precomposed = NepaliAksharaParser.parseBasePhones("\u095E\u095B")
         assertEquals(listOf("f", "ax", "z", "ax"), decomposed)
         assertEquals(decomposed, precomposed)
     }
