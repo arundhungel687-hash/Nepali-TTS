@@ -32,7 +32,10 @@ internal object NepaliAksharaParser {
         "य" to "y", "र" to "r", "ल" to "l", "ळ" to "l", "व" to "w",
         "श" to "s", "ष" to "s", "स" to "s", "ह" to "h",
         "क़" to "k", "ख़" to "kh", "ग़" to "g", "ज़" to "z",
-        "ड़" to "dx", "ढ़" to "dxh", "फ़" to "f", "य़" to "y"
+        "ड़" to "dx", "ढ़" to "dxh", "फ़" to "f", "य़" to "y",
+        // Unicode has both decomposed consonant+nukta and precomposed nukta letters.
+        "क़" to "k", "ख़" to "kh", "ग़" to "g", "ज़" to "z",
+        "ड़" to "dx", "ढ़" to "dxh", "फ़" to "f", "य़" to "y"
     )
     private val nuktaTransforms = mapOf(
         "ph" to "f", "dz" to "z", "tx" to "dx", "dx" to "dx",
