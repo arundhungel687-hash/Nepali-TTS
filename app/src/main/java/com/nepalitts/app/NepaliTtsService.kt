@@ -58,7 +58,6 @@ class NepaliTtsService : TextToSpeechService() {
     private fun modelForVoiceName(voiceName: String?): String? = when {
         voiceName == "ne-NP-chitwan" -> NepaliTtsEngine.VOICE_CHITWAN
         voiceName == "ne-NP-google" -> NepaliTtsEngine.VOICE_GOOGLE
-        voiceName?.matches(Regex("ne-NP-seto-bagh-[0-9]{2}")) == true -> NepaliTtsEngine.VOICE_SETO_BAGH
         else -> null
     }
 
