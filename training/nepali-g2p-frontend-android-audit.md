@@ -52,3 +52,9 @@ The pinned Ampixa frontend's `data/frontend/candidates_lexicon.tsv` is approxima
 The frontend code repository itself is MIT, but its NOTICE explicitly separates third-party data licensing. Therefore the code's MIT license does not automatically cover the 48,585-entry lexicon. Before copying or packaging it in the Android app, include compliant attribution and verify how the model/voice distribution terms interact with the lexicon and Ampixa frontend's CC BY-SA-4.0 resources. If that review is unresolved, keep the lexicon out of the APK and do not claim full frontend parity.
 
 The lexicon-first path is important: 48,585 entries can override the heuristic parser with attested pronunciations. A rule-only Kotlin port will not be equivalent. A production implementation needs either a licensed, packaged lexicon with attribution or a separately validated alternative lexicon, plus golden tests for both lexicon and rule fallbacks.
+
+## Parser test correction (2026-12-22)
+
+- Precomposed/decomposed nukta forms are distinguished: the tested input `फ़ज़` is two consonant-headed aksharas, each with an inherent vowel in the base-map stage, so its expected base phones are `f ax z ax`. Final schwa deletion is a later whole-word rule and is not part of `parseBasePhones`.
+- The punctuation-scope test uses `चा।` and expects `ch aa`; danda is ignored by the base parser, while the matra supplies the vowel. This test does not claim full word-level phonemization.
+- The first CI attempt after the parser change used the earlier test file revision and therefore reported the old expectations. A new CI run is required against the corrected test commit.
