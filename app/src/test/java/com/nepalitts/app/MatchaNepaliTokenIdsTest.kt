@@ -20,6 +20,23 @@ class MatchaNepaliTokenIdsTest {
             .forEach { assertTrue("missing $it", MatchaNepaliTokenIds.symbols.contains(it)) }
     }
 
+    @Test fun keyTokenIdsMatchPinnedNepaliVocabularyOrder() {
+        val symbols = MatchaNepaliTokenIds.symbols
+        assertEquals(16, symbols.indexOf(" "))
+        assertEquals(51, symbols.indexOf("i"))
+        assertEquals(52, symbols.indexOf("j"))
+        assertEquals(208, symbols.indexOf("ts"))
+        assertEquals(209, symbols.indexOf("tsh"))
+        assertEquals(210, symbols.indexOf("dz"))
+        assertEquals(211, symbols.indexOf("dzh"))
+        assertEquals(256, symbols.indexOf("ch"))
+        assertEquals(257, symbols.indexOf("chh"))
+        assertEquals(258, symbols.indexOf("jh"))
+        assertEquals(259, symbols.indexOf("ch:"))
+        assertEquals(262, symbols.indexOf("."))
+        assertEquals(263, symbols.indexOf("|"))
+    }
+
     @Test fun encodeInsertsBlankBetweenEveryPhone() {
         val symbols = MatchaNepaliTokenIds.symbols
         val actual = MatchaNepaliTokenIds.encodePhoneTokens(listOf("ch", "aa", "r"))
