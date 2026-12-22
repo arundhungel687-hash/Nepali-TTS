@@ -1,0 +1,45 @@
+# Nepali G2P Frontend Audit for Matcha Android POC
+
+Date: 2026-12-22
+
+## Finding
+
+The Matcha Nepali model card identifies the training/inference frontend as Ampixa's `nepa-newa-text-frontend`, using the named `real_nepali` clear-standard profile. This is not interchangeable with the app's existing Piper/eSpeak phonemizer. Matcha's token IDs must be generated with the exact frontend revision and exact token inventory used by the exported checkpoint.
+
+References:
+- https://github.com/Ampixa/nepa-newa-text-frontend
+- https://huggingface.co/sandipghimire/matcha-tts-nepali
+
+## Critical dialect and pronunciation caveat
+
+The frontend's README explicitly distinguishes its base Kathmandu Nepali phone policy from the optional `real_nepali` profile. The base policy emits `ts/tsh/dz/dzh` for च/छ/ज/झ; the clear-standard profile rewrites those labels to `ch/chh/j/jh`.
+
+The frontend's own policy documentation says this rewrite is an experimental acoustic/product target, not a settled phonological correction. The README also says that the default profile reflects the documented standard and that listeners from different regions may prefer different realizations.
+
+For this app, the clear-standard profile is the more sensible first listening candidate for broad, familiar Nepali pronunciation, but it must be compared with native listener judgments. Do not claim it is objectively the only correct pronunciation.
+
+## What is portable and what is not
+
+- The frontend's Python implementation is not directly executable inside the current Android Kotlin app.
+- The main source code is MIT-licensed, but third-party lexicon and benchmark data under `data/external/` have their own upstream licenses and notices.
+- The Matcha acoustic model weights are listed as CC-BY-4.0; the model card lists the G2P frontend/resources as CC-BY-SA-4.0. Redistribution needs attribution and share-alike review.
+- The current app uses Piper phonemization (language key `ne`) and Sherpa Piper VITS. It does not yet implement Matcha's phone-to-token-ID mapping.
+- A safe Android port must preserve the exact normalization, word splitting, phoneme sequence, special symbols, and token ID mapping used by the ONNX export. A generic Devanagari-to-IPA library is not sufficient.
+
+## Required next engineering tasks
+
+1. Pin the exact frontend Git commit used to prepare/export the selected ONNX checkpoint. If that revision cannot be established, the ONNX candidate is not yet reproducible.
+2. Obtain the model's token inventory / token-to-ID mapping from the exact training/export artifacts.
+3. Create golden test cases covering at least: चार, छ, आज, मान्छे, चीन, सञ्चार, वर्ष, विकास, विश्वास, विश्वविद्यालय, नेपाल, हाम्रो, numbers, punctuation and mixed English.
+4. Run the Python reference frontend for those cases and store expected phone strings and token IDs.
+5. Port only the required deterministic subset to Kotlin, with the exact pinned vocabulary and normalization rules.
+6. Run the same golden tests in JVM unit tests before attempting ONNX inference.
+7. Compare the clear-standard profile with the base profile using native Nepali listening; preserve a future dialect/style option if the judgments are mixed.
+
+## Runtime dependency decision
+
+The app's current `app/build.gradle.kts` has Sherpa-ONNX and Piper phonemizer dependencies, but no direct ONNX Runtime Android dependency. Do not add ONNX Runtime to the production app yet. First make an isolated proof-of-concept module that verifies the actual graph inputs/outputs and model compatibility; then measure CPU inference, memory and startup time on an ARM64 phone.
+
+## Current status
+
+This is a research/implementation plan only. The Matcha ONNX binary has not been downloaded or run in this environment, and no Matcha audio has been generated or heard. No new voice or APK is claimed.
