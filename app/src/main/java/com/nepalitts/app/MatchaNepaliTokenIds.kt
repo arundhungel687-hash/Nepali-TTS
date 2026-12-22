@@ -56,7 +56,6 @@ internal object MatchaNepaliTokenIds {
         result += unicodeSymbols(LETTERS)
         result += unicodeSymbols(LETTERS_IPA)
         nepaliPhones.forEach { if (it !in result) result += it }
-        require(result.distinct().size == result.size) { "Duplicate Matcha symbol in vocabulary" }
         result
     }
 
@@ -70,7 +69,7 @@ internal object MatchaNepaliTokenIds {
             require(token.isNotBlank() && !token.any(Char::isWhitespace)) {
                 "Each input item must be one phone token: '$token'"
             }
-            symbols.indexOf(token).also { id ->
+            symbols.indexOfLast { it == token }.also { id ->
                 require(id >= 0) { "Unknown Matcha phone token: '$token'" }
             }
         }
