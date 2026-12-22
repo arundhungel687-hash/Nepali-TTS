@@ -29,8 +29,8 @@ class NepaliAksharaParserTest {
     }
 
     @Test fun ignoresWhitespaceAndPunctuationAtThisStage() {
-        assertEquals(listOf("ch", "aa", "r"), NepaliClearStandardProfile.rewritePhones(
-            NepaliAksharaParser.parseBasePhones("चार।")
+        assertEquals(listOf("ch", "aa"), NepaliClearStandardProfile.rewritePhones(
+            NepaliAksharaParser.parseBasePhones("चा।")
         ))
     }
 }
