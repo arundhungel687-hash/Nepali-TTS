@@ -43,3 +43,12 @@ The app's current `app/build.gradle.kts` has Sherpa-ONNX and Piper phonemizer de
 ## Current status
 
 This is a research/implementation plan only. The Matcha ONNX binary has not been downloaded or run in this environment, and no Matcha audio has been generated or heard. No new voice or APK is claimed.
+
+
+## Lexicon size and redistribution audit (2026-12-22)
+
+The pinned Ampixa frontend's `data/frontend/candidates_lexicon.tsv` is approximately 5.67 MB and contains 48,585 pronunciation rows (plus header). The source column identifies all 48,585 rows as `google_ne_lr_2018`. The upstream `data/external/google_ne_lr/NOTICE.md` states that the source lexicon is from Google's archived `google/language-resources` repository, pinned to commit `a90601024f07ab7e96c911243324e0adeb16da96`, and licensed CC BY 4.0 (Copyright 2018 Google Inc.). It requires attribution for redistribution and derivative work.
+
+The frontend code repository itself is MIT, but its NOTICE explicitly separates third-party data licensing. Therefore the code's MIT license does not automatically cover the 48,585-entry lexicon. Before copying or packaging it in the Android app, include compliant attribution and verify how the model/voice distribution terms interact with the lexicon and Ampixa frontend's CC BY-SA-4.0 resources. If that review is unresolved, keep the lexicon out of the APK and do not claim full frontend parity.
+
+The lexicon-first path is important: 48,585 entries can override the heuristic parser with attested pronunciations. A rule-only Kotlin port will not be equivalent. A production implementation needs either a licensed, packaged lexicon with attribution or a separately validated alternative lexicon, plus golden tests for both lexicon and rule fallbacks.
