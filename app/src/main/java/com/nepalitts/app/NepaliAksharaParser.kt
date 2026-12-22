@@ -1,12 +1,23 @@
 package com.nepalitts.app
 
 /**
- * Rule-based Devanagari-to-phone fallback for the pinned Ampixa frontend.
- *
- * This is only the akshara/base-map stage. It intentionally does not claim
- * lexicon lookup, suffix stripping, diphthong contraction, contextual
- * anusvara, gemination, compound schwa, or final schwa decisions.
+ * One source-aligned Devanagari unit. Offsets use Kotlin UTF-16 indices,
+ * matching String.substring and the source text consumed by this parser.
  */
+internal data class NepaliAksharaUnit(
+    val type: String,
+    val text: String,
+    val start: Int,
+    val endExclusive: Int,
+    val phones: MutableList<String>,
+    val consonantChars: List<String> = emptyList(),
+    val consonantPhones: List<String> = emptyList(),
+    val modifiers: List<String> = emptyList(),
+    val vowelPhoneIndex: Int? = null,
+    val inherentVowel: Boolean = false,
+    val finalVirama: Boolean = false
+)
+
 internal object NepaliAksharaParser {
     private const val CHANDRABINDU = "ँ"
     private const val ANUSVARA = "ं"
@@ -33,7 +44,6 @@ internal object NepaliAksharaParser {
         "श" to "s", "ष" to "s", "स" to "s", "ह" to "h",
         "क़" to "k", "ख़" to "kh", "ग़" to "g", "ज़" to "z",
         "ड़" to "dx", "ढ़" to "dxh", "फ़" to "f", "य़" to "y",
-        // Unicode has both decomposed consonant+nukta and precomposed nukta letters.
         "क़" to "k", "ख़" to "kh", "ग़" to "g", "ज़" to "z",
         "ड़" to "dx", "ढ़" to "dxh", "फ़" to "f", "य़" to "y"
     )
@@ -46,13 +56,28 @@ internal object NepaliAksharaParser {
         "e" to "en", "o" to "o", "axj" to "axjn", "axw" to "axwn",
         "aaj" to "aajn", "aaw" to "aawn", "oj" to "ojn", "ow" to "own"
     )
+    private val oralize = mapOf(
+        "axn" to "ax", "aan" to "aa", "in" to "i", "un" to "u",
+        "en" to "e", "axjn" to "axj", "axwn" to "axw",
+        "aajn" to "aaj", "aawn" to "aaw", "ojn" to "oj", "own" to "ow"
+    )
+    private val placeToNasal = mapOf(
+        "p" to "m", "ph" to "m", "b" to "m", "bh" to "m",
+        "k" to "ng", "kh" to "ng", "g" to "ng", "gh" to "ng",
+        "t" to "n", "th" to "n", "d" to "n", "dh" to "n",
+        "tx" to "n", "txh" to "n", "dx" to "n", "dxh" to "n",
+        "ts" to "n", "tsh" to "n", "dz" to "n", "dzh" to "n"
+    )
+
     private fun isModifier(ch: String) =
         ch == CHANDRABINDU || ch == ANUSVARA || ch == VISARGA
 
-    fun parseBasePhones(text: String): List<String> {
-        val out = mutableListOf<String>()
+    /** Parse source-aligned akshara units before word-level post-rules. */
+    fun parseAksharas(text: String): List<NepaliAksharaUnit> {
+        val out = mutableListOf<NepaliAksharaUnit>()
         var i = 0
         while (i < text.length) {
+            val start = i
             val ch = text.substring(i, i + 1)
             val independent = vowels[ch]
             if (independent != null) {
@@ -63,17 +88,19 @@ internal object NepaliAksharaParser {
                     modifiers += text.substring(i, i + 1)
                     i++
                 }
-                if (modifiers.any { it == CHANDRABINDU || it == ANUSVARA } && phones.isNotEmpty()) {
-                    val last = phones.last()
-                    phones[phones.lastIndex] = nasalize[last] ?: last
+                val vowelIndex = phones.lastIndex.takeIf { it >= 0 }
+                if (modifiers.any { it == CHANDRABINDU || it == ANUSVARA } && vowelIndex != null) {
+                    phones[vowelIndex] = nasalize[phones[vowelIndex]] ?: phones[vowelIndex]
                 }
                 if (VISARGA in modifiers) phones += "h"
-                out += phones
+                out += NepaliAksharaUnit("vowel", text.substring(start, i), start, i,
+                    phones, modifiers = modifiers, vowelPhoneIndex = vowelIndex)
                 continue
             }
 
             if (consonants.containsKey(ch)) {
-                val cluster = mutableListOf<Pair<String, Boolean>>()
+                val chars = mutableListOf<String>()
+                val consPhones = mutableListOf<String>()
                 var finalVirama = false
                 while (i < text.length) {
                     val current = text.substring(i, i + 1)
@@ -81,7 +108,9 @@ internal object NepaliAksharaParser {
                     i++
                     val hasNukta = i < text.length && text.substring(i, i + 1) == NUKTA
                     if (hasNukta) i++
-                    cluster += current to hasNukta
+                    chars += current + if (hasNukta) NUKTA else ""
+                    val base = consonants[current] ?: "?"
+                    consPhones += if (hasNukta) nuktaTransforms[base] ?: base else base
                     if (i < text.length && text.substring(i, i + 1) == VIRAMA) {
                         if (i + 1 < text.length && consonants.containsKey(text.substring(i + 1, i + 2))) {
                             i++
@@ -94,21 +123,20 @@ internal object NepaliAksharaParser {
                     break
                 }
 
-                val phones = cluster.map { (letter, hasNukta) ->
-                    val base = consonants[letter] ?: "?"
-                    if (hasNukta) nuktaTransforms[base] ?: base else base
-                }.toMutableList()
-
+                val phones = consPhones.toMutableList()
+                var vowelIndex: Int? = null
+                var inherent = false
                 if (!finalVirama) {
                     val matra = if (i < text.length) matras[text.substring(i, i + 1)] else null
-                    if (matra != null) {
-                        phones += matra.split(" ")
+                    val vowelPhones = if (matra != null) {
                         i++
+                        matra.split(" ")
                     } else {
-                        // Inherent vowel also applies to the final consonant
-                        // when it ends the input string.
-                        phones += "ax"
+                        inherent = true
+                        listOf("ax")
                     }
+                    vowelIndex = phones.size + vowelPhones.lastIndex
+                    phones += vowelPhones
                 }
 
                 val modifiers = mutableListOf<String>()
@@ -116,18 +144,74 @@ internal object NepaliAksharaParser {
                     modifiers += text.substring(i, i + 1)
                     i++
                 }
-                if (modifiers.any { it == CHANDRABINDU || it == ANUSVARA } && phones.isNotEmpty()) {
-                    val last = phones.last()
-                    phones[phones.lastIndex] = nasalize[last] ?: last
+                if (modifiers.any { it == CHANDRABINDU || it == ANUSVARA } && vowelIndex != null) {
+                    phones[vowelIndex] = nasalize[phones[vowelIndex]] ?: phones[vowelIndex]
                 }
                 if (VISARGA in modifiers) phones += "h"
-                out += phones
+                out += NepaliAksharaUnit("syllable", text.substring(start, i), start, i,
+                    phones, chars, consPhones, modifiers, vowelIndex, inherent, finalVirama)
                 continue
             }
-            // Whitespace, punctuation, digits, and unknown symbols are not
-            // converted here; the text tokenizer/normalizer owns those.
+
+            val type = when {
+                isModifier(ch) -> "sign"
+                ch == "।" || ch == "॥" -> "punct"
+                ch in "०१२३४५६७८९" -> "digit"
+                else -> "other"
+            }
+            out += NepaliAksharaUnit(type, ch, start, start + 1, mutableListOf())
             i++
         }
         return out
+    }
+
+    /** Raw base-map phone stream; punctuation and unsupported symbols are omitted. */
+    fun parseBasePhones(text: String): List<String> =
+        parseAksharas(text).flatMap { it.phones }
+
+    /**
+     * Resolve anusvara before a following plosive/affricate to its
+     * homorganic nasal. Chandrabindu remains vowel nasalization.
+     */
+    fun applyAnusvaraContext(units: List<NepaliAksharaUnit>): List<NepaliAksharaUnit> {
+        for (index in 0 until (units.size - 1)) {
+            val current = units[index]
+            val next = units[index + 1]
+            if (ANUSVARA !in current.modifiers || CHANDRABINDU in current.modifiers) continue
+            val vowelIndex = current.vowelPhoneIndex ?: continue
+            val nasalized = current.phones.getOrNull(vowelIndex) ?: continue
+            val oral = oralize[nasalized] ?: continue
+            val nextOnset = next.consonantPhones.firstOrNull() ?: continue
+            val nasal = placeToNasal[nextOnset] ?: continue
+            current.phones[vowelIndex] = oral
+            current.phones.add(vowelIndex + 1, nasal)
+        }
+        return units
+    }
+
+    /** Apply virama-linked identical-consonant length marking within each unit. */
+    fun applyGemination(units: List<NepaliAksharaUnit>): List<NepaliAksharaUnit> {
+        for (unit in units) {
+            if (unit.consonantChars.size < 2) continue
+            val out = mutableListOf<String>()
+            var i = 0
+            while (i < unit.consonantPhones.size) {
+                if (i + 1 < unit.consonantPhones.size &&
+                    unit.consonantChars[i] == unit.consonantChars[i + 1] &&
+                    unit.consonantPhones[i] == unit.consonantPhones[i + 1]) {
+                    out += unit.consonantPhones[i] + ":"
+                    i += 2
+                } else {
+                    out += unit.consonantPhones[i]
+                    i++
+                }
+            }
+            val oldConsonantCount = unit.consonantPhones.size
+            val suffix = unit.phones.drop(oldConsonantCount)
+            unit.phones.clear()
+            unit.phones.addAll(out)
+            unit.phones.addAll(suffix)
+        }
+        return units
     }
 }
