@@ -298,13 +298,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installChitwanButton, fullWidthParams())
         layout.addView(installGoogleButton, fullWidthParams())
-        layout.addView(installSetoBaghButton, fullWidthParams())
         layout.addView(maleVoiceButton, fullWidthParams())
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
-        layout.addView(setoBaghVariantButton, fullWidthParams())
-        layout.addView(setoBaghMaleButton, fullWidthParams())
-        layout.addView(setoBaghFemaleButton, fullWidthParams())
         layout.addView(settingsButton, fullWidthParams())
         val developerCredit = TextView(this).apply {
             text = "App Develop by: arun dhungel"
