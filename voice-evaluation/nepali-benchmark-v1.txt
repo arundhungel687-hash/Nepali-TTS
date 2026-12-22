@@ -1,0 +1,78 @@
+# Nepali TTS fixed listening benchmark
+# Version: 1.0
+# Use exactly these sentences for every candidate and baseline.
+# Keep speaker ID, model revision, synthesis settings, device, and raw WAV files with each result.
+# Do not infer speaker gender from a numeric speaker ID; verify by listening.
+# Rate pronunciation, naturalness, clarity, pleasantness, loudness, and fatigue separately.
+
+## Everyday conversation
+01. नमस्ते, तपाईंलाई आज कस्तो छ?
+02. आज मौसम निकै राम्रो र रमाइलो छ।
+03. कृपया ढोका बिस्तारै बन्द गरिदिनुहोस्।
+04. म भोलि बिहान सात बजे बजार जान्छु।
+05. तपाईंले भन्नुभएको कुरा मैले राम्ररी बुझें।
+
+## Standard Nepali and respectful speech
+06. आदरणीय गुरुज्यू, यहाँ उपस्थित हुनुभएकोमा धन्यवाद।
+07. उहाँले आफ्नो जिम्मेवारी इमानदारीपूर्वक पूरा गर्नुभयो।
+08. कृपया आफ्नो परिचय स्पष्ट रूपमा दिनुहोस्।
+09. हामी सबै मिलेर यो समस्या समाधान गर्न सक्छौँ।
+10. तपाईंहरूको सहयोगप्रति म हृदयदेखि आभारी छु।
+
+## Consonants, aspiration, and conjuncts
+11. क्षमताअनुसार प्रत्येक विद्यार्थीले प्रयास गर्नुपर्छ।
+12. त्रिभुवन विश्वविद्यालयको परीक्षा आजदेखि सुरु भयो।
+13. ज्ञान, विज्ञान र प्रविधिले समाजलाई परिवर्तन गर्छन्।
+14. श्रमिकहरूको अधिकार र सम्मान सुरक्षित हुनुपर्छ।
+15. फुर्सदमा स्वास्थ्य, शिक्षा र संस्कृतिबारे छलफल गरौँ।
+16. ठूला ढुङ्गाहरू बाटोमा खसेपछि यातायात रोकियो।
+17. छिमेकीको सहयोगले कठिन परिस्थिति सहज भयो।
+18. झ्यालबाट चिसो हावा भित्र आइरहेको छ।
+
+## Nasalization, punctuation, and sentence melody
+19. गाउँमा चन्द्रमा चम्किँदा वातावरण शान्त देखिन्छ।
+20. उहाँ आउनुहुन्छ, हैन र?
+21. तपाईंलाई चिया चाहिन्छ कि कफी?
+22. वाह! आजको प्रस्तुति साँच्चै उत्कृष्ट भयो।
+23. यदि पानी पर्‍यो भने हामी घरमै बस्नेछौँ।
+24. माफ गर्नुहोस्—यो बाटो अस्पतालतर्फ जान्छ?
+
+## Numbers, dates, time, and money
+25. मेरो जन्म मिति २०५५ साल असार १५ गते हो।
+26. बैठक बिहान १० बजेर ३० मिनेटमा सुरु हुन्छ।
+27. यो पुस्तकको मूल्य ७५० रुपैयाँ ५० पैसा हो।
+28. नेपालको जनगणना २०७८ सालमा सम्पन्न भएको थियो।
+29. कृपया ९८४१२३४५६७ नम्बरमा फोन गर्नुहोस्।
+30. पसलबाट दुई किलो चामल, आधा किलो दाल र पाँचवटा स्याउ ल्याउनुहोस्।
+
+## Names, places, and common technology terms
+31. भरतपुरबाट मुग्लिनसम्मको यात्रा रमाइलो भयो।
+32. चितवन राष्ट्रिय निकुञ्जमा विभिन्न वन्यजन्तु पाइन्छन्।
+33. अरुण र चन्दाले नयाँ मोबाइल प्रयोग गर्न थाले।
+34. TalkBack र NVDA ले दृष्टिविहीन व्यक्तिलाई प्रविधि प्रयोग गर्न सहयोग गर्छन्।
+35. Android फोनमा नेपाली भाषा र आवाजको सुविधा उपलब्ध हुनुपर्छ।
+
+## Longer natural reading
+36. दृष्टिविहीन व्यक्तिहरूका लागि सूचना, शिक्षा र सञ्चारमा समान पहुँच हुनु अत्यन्त आवश्यक छ। प्रविधि सजिलो, भरपर्दो र सबैले प्रयोग गर्न सक्ने हुनुपर्छ।
+37. बिहान उठेपछि मैले समाचार सुनेँ, आवश्यक कामको सूची बनाएँ र परिवारसँग दिनभरिका योजनाबारे छलफल गरेँ।
+38. कुनै पनि नेपाली आवाज मोडल राम्रो छ भन्नुअघि त्यसको उच्चारण, गति, स्वरको उतारचढाव र लामो समय सुन्दा हुने थकान जाँच्नुपर्छ।
+39. मोबाइलको आवाज ठूलो हुनु मात्र पर्याप्त हुँदैन। प्रत्येक शब्द स्पष्ट सुनिनुपर्छ, वाक्य स्वाभाविक लाग्नुपर्छ र विरामचिह्नअनुसार उचित रोकावट हुनुपर्छ।
+40. हाम्रो उद्देश्य नेपाली भाषा बोल्ने दृष्टिविहीन व्यक्तिहरूलाई पढाइ, काम, सञ्चार र दैनिक जीवनमा सहयोग गर्ने गुणस्तरीय अफलाइन आवाज उपलब्ध गराउनु हो।
+
+## Evaluation record template
+For each candidate, record:
+- Model name, exact revision, license, and source URL
+- Speaker identity verified by listening (female / male / uncertain)
+- Runtime format and model size on disk and in memory
+- Android version, device model, ABI, and available RAM
+- Synthesis time for sentences 01, 25, and 36
+- Pronunciation score (1-5)
+- Naturalness / prosody score (1-5)
+- Clarity / intelligibility score (1-5)
+- Pleasantness score (1-5)
+- Loudness without clipping (1-5)
+- Listening fatigue after 5 minutes (1-5; lower fatigue is better)
+- Missing, repeated, clipped, silent, or garbled audio cases
+- TalkBack coexistence and interruption test result
+
+A model is not approved solely on automated ASR/CER scores. Compare it against the current Google female and Chitwan male baselines using the same sentences and comparable playback loudness.
