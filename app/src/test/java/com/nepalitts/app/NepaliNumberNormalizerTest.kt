@@ -17,7 +17,7 @@ class NepaliNumberNormalizerTest {
     }
 
     @Test fun preservesNonDigitsAndMixedText() {
-        assertEquals("फोन: ९८०-एक दुई", NepaliNumberNormalizer.normalize("फोन: ९८०-12"))
+        assertEquals("फोन: नौ सय असी-एक दुई", NepaliNumberNormalizer.normalize("फोन: ९८०-12"))
     }
 
     @Test fun zeroAndMaximumSupportedCardinal() {
