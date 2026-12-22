@@ -4,6 +4,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NepaliAksharaParserTest {
+    // Raw base-map outputs from the pinned Ampixa akshara stage.
+    // These are intentionally NOT final G2P outputs: schwa deletion,
+    // syllable boundaries, lexicon and profile rules run later.
+    @Test fun matchesPinnedBaseMapGoldenCases() {
+        assertEquals(listOf("ts", "aa", "r", "ax"),
+            NepaliAksharaParser.parseBasePhones("चार"))
+        assertEquals(listOf("tsh", "ax"),
+            NepaliAksharaParser.parseBasePhones("छ"))
+        assertEquals(listOf("aa", "dz", "ax"),
+            NepaliAksharaParser.parseBasePhones("आज"))
+        assertEquals(listOf("m", "aa", "n", "tsh", "e"),
+            NepaliAksharaParser.parseBasePhones("मान्छे"))
+        assertEquals(listOf("s", "ax", "n", "ts", "aa", "r", "ax"),
+            NepaliAksharaParser.parseBasePhones("सञ्चार"))
+    }
+
     @Test fun parsesIndependentVowels() {
         assertEquals(listOf("aa", "i", "u", "r", "i"), NepaliAksharaParser.parseBasePhones("आइउऋ"))
     }
