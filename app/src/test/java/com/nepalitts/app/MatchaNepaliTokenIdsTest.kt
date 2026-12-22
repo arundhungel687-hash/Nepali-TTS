@@ -11,6 +11,10 @@ class MatchaNepaliTokenIdsTest {
         assertEquals("_", MatchaNepaliTokenIds.symbols[0])
     }
 
+    @Test fun vocabularyMatchesNepaliCheckpointSize() {
+        assertEquals(264, MatchaNepaliTokenIds.symbols.size)
+    }
+
     @Test fun vocabularyContainsClearProfilePhones() {
         listOf("ch", "chh", "j", "jh", "ch:", "chh:", "j:", "jh:", "|", ".")
             .forEach { assertTrue("missing $it", MatchaNepaliTokenIds.symbols.contains(it)) }
