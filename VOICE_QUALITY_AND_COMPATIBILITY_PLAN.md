@@ -18,6 +18,10 @@ Do not label speakers female or male from speaker IDs alone. Verify every speake
 2. Nepal Get Online ngo-nepali-tts-v1: promising reported male/female quality and benchmark results, but the 0.6B model and approximately 2.32 GiB bf16 weights make it unsuitable as the default target for older Android phones unless a substantially smaller quantized mobile runtime is proven. Model card: https://huggingface.co/nepalgetonline/ngo-nepali-tts-v1
 3. Kritrim-lab Swar S1: experimental single female voice, CPU runnable, but PyTorch checkpoints and documented limitations mean it is a research candidate, not yet a drop-in Android TTS engine. Model card: https://huggingface.co/Kritrim-lab/swar-s1
 
+### Additional research candidate (not approved for integration)
+
+4. Imbatmann Matcha-TTS Nepali multispeaker v5.1: its model card describes two speakers (speaker 0 male, speaker 1 female), a 22.05 kHz output, and includes reference samples and known limitations. The repository currently requires accepting access conditions before downloading its files, and the published recipe is a PyTorch checkpoint plus HiFi-GAN rather than a verified Android-ready ONNX package. Treat it as a listening/research candidate only; do not ship it or claim its quality until its sample audio is reviewed, access/licensing terms are checked, and a mobile ONNX export is independently validated. Model card: https://huggingface.co/Imbatmann/matcha-tts-nepali-multispeaker-v5p1
+
 ## Fixed listening benchmark
 
 Every candidate must synthesize the exact same Nepali text set, including:
