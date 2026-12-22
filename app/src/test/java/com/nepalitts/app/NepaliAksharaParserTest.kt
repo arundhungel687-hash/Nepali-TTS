@@ -20,6 +20,13 @@ class NepaliAksharaParserTest {
         assertEquals(listOf("f", "ax", "z", "ax"), NepaliAksharaParser.parseBasePhones("फ़ज़"))
     }
 
+    @Test fun precomposedAndDecomposedNuktaFormsMatch() {
+        val decomposed = NepaliAksharaParser.parseBasePhones("फ़ज़")
+        val precomposed = NepaliAksharaParser.parseBasePhones("\\u095E\\u095B")
+        assertEquals(listOf("f", "ax", "z", "ax"), decomposed)
+        assertEquals(decomposed, precomposed)
+    }
+
     @Test fun nasalizesVowelsForChandrabinduAndAnusvara() {
         assertEquals(listOf("aan", "in"), NepaliAksharaParser.parseBasePhones("आँइं"))
     }
