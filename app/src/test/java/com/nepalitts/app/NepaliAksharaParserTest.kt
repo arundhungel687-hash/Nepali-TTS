@@ -20,6 +20,21 @@ class NepaliAksharaParserTest {
             NepaliAksharaParser.parseBasePhones("सञ्चार"))
     }
 
+    @Test fun matchesPinnedAksharaConjunctAndViramaCases() {
+        assertEquals(listOf("k", "ax"), NepaliAksharaParser.parseBasePhones("क"))
+        assertEquals(listOf("k", "aa"), NepaliAksharaParser.parseBasePhones("का"))
+        assertEquals(listOf("k"), NepaliAksharaParser.parseBasePhones("क्"))
+        assertEquals(listOf("k", "r", "ax"), NepaliAksharaParser.parseBasePhones("क्र"))
+        assertEquals(listOf("r", "k", "ax"), NepaliAksharaParser.parseBasePhones("र्क"))
+        assertEquals(listOf("r", "aa", "m"), NepaliAksharaParser.parseBasePhones("राम्"))
+        assertEquals(listOf("r", "aa", "m", "ax"), NepaliAksharaParser.parseBasePhones("राम"))
+    }
+
+    @Test fun mapsDiphthongsAndCollapsedLongVowels() {
+        assertEquals(listOf("i", "axj", "axw"),
+            NepaliAksharaParser.parseBasePhones("ईऐऔ"))
+    }
+
     @Test fun parsesIndependentVowels() {
         assertEquals(listOf("aa", "i", "u", "r", "i"), NepaliAksharaParser.parseBasePhones("आइउऋ"))
     }
