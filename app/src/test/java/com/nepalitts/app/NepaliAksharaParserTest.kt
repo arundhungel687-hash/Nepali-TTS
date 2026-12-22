@@ -17,7 +17,7 @@ class NepaliAksharaParserTest {
     }
 
     @Test fun appliesNuktaTransform() {
-        assertEquals(listOf("f", "z"), NepaliAksharaParser.parseBasePhones("फ़ज़"))
+        assertEquals(listOf("f", "ax", "z", "ax"), NepaliAksharaParser.parseBasePhones("फ़ज़"))
     }
 
     @Test fun nasalizesVowelsForChandrabinduAndAnusvara() {
