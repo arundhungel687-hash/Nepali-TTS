@@ -6,6 +6,7 @@ on:
       - main
       - nepali-tts-v2
       - seto-bagh-model-prototype
+      - nepali-voice-quality-v2
   workflow_dispatch:
 
 permissions:
