@@ -84,6 +84,46 @@ class NepaliAksharaParserTest {
         }
     }
 
+    @Test fun keepsSourceSpansAndModifiersForPostRules() {
+        val units = NepaliAksharaParser.parseAksharas("अंक")
+        assertEquals(2, units.size)
+        assertEquals("अं", units[0].text)
+        assertEquals(0, units[0].start)
+        assertEquals(2, units[0].endExclusive)
+        assertEquals(listOf("ं"), units[0].modifiers)
+        assertEquals(listOf("k"), units[1].consonantPhones)
+    }
+
+    @Test fun resolvesAnusvaraToHomorganicNasalBeforeStops() {
+        val velar = NepaliAksharaParser.applyAnusvaraContext(
+            NepaliAksharaParser.parseAksharas("अंक"))
+        assertEquals(listOf("ax", "ng"), velar[0].phones)
+
+        val bilabial = NepaliAksharaParser.applyAnusvaraContext(
+            NepaliAksharaParser.parseAksharas("अंप"))
+        assertEquals(listOf("ax", "m"), bilabial[0].phones)
+
+        val dental = NepaliAksharaParser.applyAnusvaraContext(
+            NepaliAksharaParser.parseAksharas("अंत"))
+        assertEquals(listOf("ax", "n"), dental[0].phones)
+    }
+
+    @Test fun leavesChandrabinduAsVowelNasalization() {
+        val units = NepaliAksharaParser.applyAnusvaraContext(
+            NepaliAksharaParser.parseAksharas("अँक"))
+        assertEquals(listOf("axn"), units[0].phones)
+    }
+
+    @Test fun structuredGeminationTargetsOnlyIdenticalConjunctConsonants() {
+        val units = NepaliAksharaParser.applyGemination(
+            NepaliAksharaParser.parseAksharas("क्क"))
+        assertEquals(listOf("k:", "ax"), units.single().phones)
+
+        val unrelated = NepaliAksharaParser.applyGemination(
+            NepaliAksharaParser.parseAksharas("कर्क"))
+        assertEquals(listOf("k", "ax"), unrelated[0].phones)
+    }
+
     @Test fun parsesIndependentVowels() {
         assertEquals(listOf("aa", "i", "u", "r", "i"), NepaliAksharaParser.parseBasePhones("आइउऋ"))
     }
