@@ -114,11 +114,6 @@ class NepaliTtsService : TextToSpeechService() {
             if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_GOOGLE)) {
                 add(Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
             }
-            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_SETO_BAGH)) {
-                for (speaker in 0..17) {
-                    add(Voice(setoBaghVoiceName(speaker), Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
-                }
-            }
         }
         return installed
     }
@@ -128,8 +123,7 @@ class NepaliTtsService : TextToSpeechService() {
         if (NepaliTtsEngine.isAvailable(this, selected)) return selected
         val fallback = listOf(
             NepaliTtsEngine.VOICE_CHITWAN,
-            NepaliTtsEngine.VOICE_GOOGLE,
-            NepaliTtsEngine.VOICE_SETO_BAGH
+            NepaliTtsEngine.VOICE_GOOGLE
         ).firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
         if (fallback != null) NepaliTtsEngine.selectedVoice = fallback
         return fallback
@@ -140,7 +134,6 @@ class NepaliTtsService : TextToSpeechService() {
         return when (resolveInstalledVoice()) {
             NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
             NepaliTtsEngine.VOICE_CHITWAN -> "ne-NP-chitwan"
-            NepaliTtsEngine.VOICE_SETO_BAGH -> setoBaghVoiceName()
             else -> ""
         }
     }
