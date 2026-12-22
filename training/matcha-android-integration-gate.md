@@ -55,4 +55,17 @@ Proceed with a standalone proof of concept. Do **not** add the candidate to the 
 - The adapter still accepts only already-phonemized phone tokens. It is not a Devanagari G2P implementation and must not be wired directly to user text.
 - The pinned Ampixa frontend's production path is lexicon-first, then suffix stripping, then rule-based akshara parsing and post-rules. Its lexicon is loaded from `data/frontend/candidates_lexicon.tsv`; the file's full content, provenance, license, and size must be audited before a faithful Android port can claim parity.
 - The parser/post-rule implementation depends on source spans, conjunct structure, contextual anusvara, diphthong contraction, gemination, compound schwa deletion, and final-schwa policy. A character-by-character mapping would not be an acceptable substitute.
-- Build #186 passed. Build #187 is running the new 264-entry vocabulary assertion; its result must be checked before considering the test gate closed.
+- Build #208 passed on 2026-12-22: unit tests, APK build, standalone-engine verification and artifact upload all completed successfully. This closes the current parser/token-helper build gate only; it does not validate the Matcha model or add a new voice.
+
+## Candidate checkpoint review (2026-12-22)
+
+The Hugging Face repository currently lists `finetune_balanced/matcha_nepali_ft_best_e2e.onnx` as a 140 MB Xet file and marks the ONNX artifact safe. The same folder contains a 251 MB training checkpoint flagged as unsafe because it contains pickle imports; the Android app must never load that training checkpoint.
+
+Important limitations:
+
+- The public model card documents the main model as female speaker 0 and male speaker 1, but this mapping must **not** be assumed for the separately fine-tuned balanced ONNX checkpoint until its graph and evaluation metadata are inspected.
+- The public model card reports Whisper CER around 0.41 at roughly 20k steps and 0.4375 around 72k for its validation synthesis. This is a warning signal, not evidence of excellent Nepali pronunciation. It requires direct listening and independent native-speaker evaluation.
+- The ONNX binary itself has not been downloaded in this environment: the model is hosted as a large Xet artifact and outbound binary retrieval is unavailable here. Therefore input/output names, tensor types/shapes, embedded-vocoder behavior, speaker input and sample rate remain unverified.
+- No ONNX Runtime inference has been run on Android or on a Galaxy A23-class device. The 140 MB file size alone does not establish memory safety or acceptable latency.
+
+Decision: keep this candidate out of the production voice list for now. Next gates are to obtain the exact ONNX artifact in a network-enabled build environment, inspect its graph, verify speaker IDs against samples, run CPU inference, and compare both speakers on the same Nepali benchmark. Do not ship a model download button or claim it is working before those gates pass.
