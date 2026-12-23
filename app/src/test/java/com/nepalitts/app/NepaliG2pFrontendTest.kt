@@ -1,0 +1,73 @@
+package com.nepalitts.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NepaliG2pFrontendTest {
+    @Test fun exactLexiconEntryHasPriorityAndResolvesLexiconAnusvara() {
+        val result = NepaliG2pFrontend.phonemizeWord(
+            "अंग",
+            mapOf("अंग" to listOf("axn", ".", "g", "ax"))
+        )
+
+        assertEquals(NepaliG2pFrontend.Source.LEXICON, result.source)
+        assertEquals(listOf("ax", "ng", ".", "g", "ax"), result.phones)
+    }
+
+    @Test fun lexiconBackedSuffixUsesLongestMatchAndOneBoundary() {
+        val result = NepaliG2pFrontend.phonemizeWord(
+            "घरमा",
+            mapOf("घर" to listOf("gh", "ax", "r", "."))
+        )
+
+        assertEquals(NepaliG2pFrontend.Source.SUFFIX_STRIP, result.source)
+        assertEquals(listOf("gh", "ax", "r", ".", "m", "aa"), result.phones)
+    }
+
+    @Test fun exactWholeWordEntryWinsOverSuffixAnalysis() {
+        val result = NepaliG2pFrontend.phonemizeWord(
+            "घरमा",
+            mapOf(
+                "घर" to listOf("gh", "ax", "r"),
+                "घरमा" to listOf("gh", "ax", "r", "m", "aa")
+            )
+        )
+
+        assertEquals(NepaliG2pFrontend.Source.LEXICON, result.source)
+        assertEquals(listOf("gh", "ax", "r", "m", "aa"), result.phones)
+    }
+
+    @Test fun ruleFallbackRunsPostRulesAndClearStandardPhoneProfile() {
+        val result = NepaliG2pFrontend.phonemizeWord("चार", emptyMap())
+
+        assertEquals(NepaliG2pFrontend.Source.RULE_G2P, result.source)
+        // Final inherent schwa is removed, then ts is rewritten to ch.
+        assertEquals(listOf("ch", "aa", "r"), result.phones)
+    }
+
+    @Test fun textPipelineNormalizesNumbersAndIgnoresPunctuation() {
+        val results = NepaliG2pFrontend.phonemizeText(
+            "म २१।",
+            mapOf(
+                "म" to listOf("m", "ax"),
+                "एक्काइस" to listOf("e", "k", "k", "aa", "i", "s")
+            )
+        )
+
+        assertEquals(listOf("म", "एक्काइस"), results.map { it.text })
+        assertEquals(
+            listOf(NepaliG2pFrontend.Source.LEXICON, NepaliG2pFrontend.Source.LEXICON),
+            results.map { it.source }
+        )
+    }
+
+    @Test fun canDisableNumberNormalizationForRawFrontendFixtures() {
+        val results = NepaliG2pFrontend.phonemizeText(
+            "घर २१",
+            mapOf("घर" to listOf("gh", "ax", "r")),
+            normalizeNumbers = false
+        )
+
+        assertEquals(listOf("घर"), results.map { it.text })
+    }
+}
