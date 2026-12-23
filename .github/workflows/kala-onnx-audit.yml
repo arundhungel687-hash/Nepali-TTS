@@ -31,8 +31,13 @@ jobs:
           stat -c 'Actual size: %s bytes' audit/kala.onnx
           echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  audit/kala.onnx" | sha256sum --check -
 
+      - name: Set up Python for ONNX inspection
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Install ONNX inspection library
-        run: python3 -m pip install --disable-pip-version-check onnx==1.17.0
+        run: python -m pip install --disable-pip-version-check onnx==1.17.0
 
       - name: Inspect graph inputs, outputs and opsets
         shell: bash
