@@ -283,4 +283,26 @@ class NepaliAksharaParserTest {
             NepaliAksharaParser.parseBasePhones("चा।")
         ))
     }
+
+    @Test fun resolvesAnusvaraInLexiconPhoneStreams() {
+        val source = listOf("axn", ".", "g", "ax")
+        val expected = listOf("ax", "ng", ".", "g", "ax")
+        assertEquals(expected, NepaliAksharaParser.applyAnusvaraToPhoneList(source))
+        assertEquals(expected, NepaliAksharaParser.applyAnusvaraToPhoneList(expected))
+
+        assertEquals(
+            listOf("aa", "m", ".", "p", "ax"),
+            NepaliAksharaParser.applyAnusvaraToPhoneList(
+                listOf("aan", ".", "p", "ax")
+            )
+        )
+        assertEquals(
+            listOf("axn", ".", "s", "ax"),
+            NepaliAksharaParser.applyAnusvaraToPhoneList(
+                listOf("axn", ".", "s", "ax")
+            )
+        )
+    }
+
+
 }
