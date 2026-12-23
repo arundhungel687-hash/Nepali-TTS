@@ -1,5 +1,8 @@
 package com.nepalitts.app
 
+import java.io.Reader
+import java.io.StringReader
+
 /**
  * Reader for the pinned Ampixa candidates_lexicon.tsv format.
  *
@@ -8,10 +11,16 @@ package com.nepalitts.app
  * the upstream lexicon() loader includes every row in file order.
  */
 internal object NepaliLexiconTsv {
-    fun parse(content: String): Map<String, List<String>> {
-        if (content.isEmpty()) return emptyMap()
+    fun parse(content: String): Map<String, List<String>> =
+        parse(StringReader(content))
 
-        val lines = content.lineSequence().iterator()
+    /**
+     * Parses incrementally from a Reader so callers can stream an asset or
+     * decompressed resource without first allocating one large TSV String.
+     * The returned lexicon itself remains in memory for fast word lookup.
+     */
+    fun parse(reader: Reader): Map<String, List<String>> {
+        val lines = reader.buffered().lineSequence().iterator()
         if (!lines.hasNext()) return emptyMap()
 
         val header = lines.next().removePrefix("\uFEFF").split('\t')
