@@ -130,4 +130,58 @@ class NepaliG2pFrontendTest {
         assertEquals(0, units.first().start)
         assertEquals(text.length, units.last().endExclusive)
     }
+
+    @Test fun pinnedUpstreamGoldenVectorsMatchClearStandardProfile() {
+        // Base-profile phones copied from the pinned Ampixa golden vectors.
+        val base = mapOf(
+            "चार" to listOf("ts", "aa", "r"),
+            "छ" to listOf("tsh", "ax"),
+            "आज" to listOf("aa", ".", "dz", "ax"),
+            "मान्छे" to listOf("m", "aa", "n", ".", "tsh", "e"),
+            "सञ्चार" to listOf("s", "ax", "n", ".", "ts", "aa", "r"),
+            "चीन" to listOf("ts", "i", "n")
+        )
+        val expected = mapOf(
+            "चार" to listOf("ch", "aa", "r"),
+            "छ" to listOf("chh", "ax"),
+            "आज" to listOf("aa", ".", "j", "ax"),
+            "मान्छे" to listOf("m", "aa", "n", ".", "chh", "e"),
+            "सञ्चार" to listOf("s", "ax", "n", ".", "ch", "aa", "r"),
+            "चीन" to listOf("ch", "i", "n")
+        )
+
+        for ((word, basePhones) in base) {
+            assertEquals(
+                "Base profile changed for $word",
+                basePhones,
+                NepaliClearStandardProfile.rewritePhones(basePhones).map { phone ->
+                    // Reverse only the clear-standard affricate aliases.
+                    mapOf("ch" to "ts", "chh" to "tsh", "j" to "dz", "jh" to "dzh")[phone] ?: phone
+                }
+            )
+            val result = NepaliG2pFrontend.phonemizeWord(word, base)
+            assertEquals("Source for $word", NepaliG2pFrontend.Source.LEXICON, result.source)
+            assertEquals("Clear-standard phones for $word", expected[word], result.phones)
+        }
+    }
+
+    @Test fun pinnedGoldenVectorTextPipelinePreservesWordOrder() {
+        val lexicon = mapOf(
+            "चार" to listOf("ts", "aa", "r"),
+            "छ" to listOf("tsh", "ax"),
+            "आज" to listOf("aa", ".", "dz", "ax")
+        )
+        val results = NepaliG2pFrontend.phonemizeText("चार छ आज", lexicon)
+
+        assertEquals(listOf("चार", "छ", "आज"), results.map { it.text })
+        assertEquals(
+            listOf(
+                listOf("ch", "aa", "r"),
+                listOf("chh", "ax"),
+                listOf("aa", ".", "j", "ax")
+            ),
+            results.map { it.phones }
+        )
+    }
+
 }
