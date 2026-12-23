@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "NepaliTTS"
-include(":app")
+include(":app", ":kala-poc")
