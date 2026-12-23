@@ -204,7 +204,7 @@ internal object NepaliAksharaParser {
         suffixPhones: List<String>
     ): List<String> {
         val root = rootPhones.toMutableList()
-        while (root.lastOrNull() == ".") root.removeAt(root.lastIndex)
+        if (root.lastOrNull() == ".") root.removeAt(root.lastIndex)
         if (root.isEmpty()) return suffixPhones.toList()
         if (suffixPhones.isEmpty()) return root
         root += "."
