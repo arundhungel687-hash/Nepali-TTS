@@ -68,7 +68,18 @@ jobs:
           echo "Signing certificate SHA-256:"
           keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum
       - name: Validate Piper token-map conversion
-        run: python3 -m unittest discover -s training/tests -p 'test_*.py' -v
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s training/tests -p 'test_*.py' -v
+          mkdir -p "$RUNNER_TEMP/kala"
+          curl --fail --location --retry 3 \
+            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/config.json" \
+            --output "$RUNNER_TEMP/kala/config.json"
+          python3 training/scripts/generate_piper_tokens.py \
+            "$RUNNER_TEMP/kala/config.json" "$RUNNER_TEMP/kala/tokens.txt" \
+            --expect-entries 106 --expect-num-symbols 173 --expect-max-id 105
+          echo "Pinned Kala config converted and its published token inventory checked."
 
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
