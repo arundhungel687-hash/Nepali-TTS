@@ -170,6 +170,30 @@ internal object NepaliAksharaParser {
         parseAksharas(text).flatMap { it.phones }
 
 
+    // Pinned Ampixa case suffix inventory, ordered longest-first.
+    private val nepaliCaseSuffixes = listOf(
+        "हरूको", "हरूले", "हरूमा", "हरूका", "हरूलाई", "हरूबाट", "हरूसँग",
+        "लाई", "बाट", "सँग", "हरू", "मा", "को", "का", "की", "ले"
+    )
+
+    /**
+     * Find a lexicon-backed case suffix when the complete spelling misses.
+     * Returns (bare root, suffix); suffix phones are parsed separately by
+     * the caller, exactly as in the reference frontend.
+     */
+    fun findLexiconSuffixMatch(
+        spelling: String,
+        lexicon: Map<String, List<String>>
+    ): Pair<String, String>? {
+        if (spelling in lexicon) return null
+        for (suffix in nepaliCaseSuffixes) {
+            if (spelling.length <= suffix.length || !spelling.endsWith(suffix)) continue
+            val root = spelling.dropLast(suffix.length)
+            if (root in lexicon) return root to suffix
+        }
+        return null
+    }
+
     private val diphthongPairs = mapOf(
         ("ax" to "i") to "axj",
         ("ax" to "u") to "axw",
