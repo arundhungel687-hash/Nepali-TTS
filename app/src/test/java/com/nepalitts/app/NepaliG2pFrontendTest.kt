@@ -70,4 +70,35 @@ class NepaliG2pFrontendTest {
 
         assertEquals(listOf("घर"), results.map { it.text })
     }
+
+    @Test fun rulePathResolvesAnusvaraBeforeHomorganicVelar() {
+        val units = NepaliAksharaParser.parseAksharas("अंक")
+        NepaliAksharaParser.applyAnusvaraContext(units)
+        NepaliAksharaParser.applySchwaDeletion("अंक", units)
+
+        assertEquals(listOf("ax", "ng", "k"), units.flatMap { it.phones })
+    }
+
+    @Test fun chandrabinduRemainsVowelNasalization() {
+        val units = NepaliAksharaParser.parseAksharas("अँग")
+        NepaliAksharaParser.applyAnusvaraContext(units)
+        NepaliAksharaParser.applySchwaDeletion("अँग", units)
+
+        assertEquals(listOf("axn", "g"), units.flatMap { it.phones })
+    }
+
+    @Test fun identicalViramaLinkedConsonantsReceiveGeminationMark() {
+        val units = NepaliAksharaParser.parseAksharas("क्क")
+        NepaliAksharaParser.applyGemination(units)
+        NepaliAksharaParser.applySchwaDeletion("क्क", units)
+
+        assertEquals(listOf("k:", "ax"), units.flatMap { it.phones })
+    }
+
+    @Test fun independentVowelSequenceUsesPinnedDiphthongRule() {
+        val units = NepaliAksharaParser.parseAksharas("अइ")
+        val contracted = NepaliAksharaParser.applyDiphthongContraction(units)
+
+        assertEquals(listOf("axj"), contracted.flatMap { it.phones })
+    }
 }
