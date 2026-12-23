@@ -1,6 +1,11 @@
 name: Audit Kala ONNX Graph
 
 on:
+  push:
+    branches:
+      - nepali-voice-quality-v2
+    paths:
+      - '.github/workflows/kala-onnx-audit.yml'
   workflow_dispatch:
 
 permissions:
