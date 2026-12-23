@@ -160,6 +160,26 @@ jobs:
       - name: Compile isolated Kala ONNX Runtime proof of concept
         run: gradle --no-daemon --stacktrace :kala-poc:compileDebugKotlin
 
+      - name: Prepare pinned Kala checkpoint for Android instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p kala-poc/src/androidTest/assets
+          MODEL="kala-poc/src/androidTest/assets/kala.onnx"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
+            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx" \
+            --output "$MODEL"
+          echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
+
+      - name: Run Kala ONNX inference on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon --stacktrace :kala-poc:connectedDebugAndroidTest
+
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
