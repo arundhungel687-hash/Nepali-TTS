@@ -302,6 +302,12 @@ class NepaliAksharaParserTest {
                 listOf("axn", ".", "s", "ax")
             )
         )
+        assertEquals(
+            listOf("o", ".", "g", "ax"),
+            NepaliAksharaParser.applyAnusvaraToPhoneList(
+                listOf("o", ".", "g", "ax")
+            )
+        )
     }
 
 
