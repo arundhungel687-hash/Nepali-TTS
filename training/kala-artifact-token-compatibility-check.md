@@ -79,3 +79,18 @@ Official reference:
 ## Updated decision
 
 Kala now has a plausible Sherpa packaging route: generate `tokens.txt` from its pinned `phoneme_id_map`, attach the required Piper metadata, and feed exact G2P token strings to Sherpa. This is a **candidate route only**; no model conversion, graph load, Android inference, or audio listening has yet been performed.
+
+## Deterministic Piper token-map converter added (2026-12-23)
+
+Added `training/scripts/generate_piper_tokens.py` and unit tests under
+`training/tests/`. The converter follows Sherpa's documented Piper layout:
+each `phoneme_id_map` entry becomes `symbol id` in `tokens.txt`. It sorts
+by numeric ID without renumbering, and fails closed on missing/invalid
+`num_symbols`, non-singleton ID arrays, duplicate IDs, whitespace-bearing
+symbols, and IDs outside the declared symbol range.
+
+The GitHub Actions workflow now runs these Python tests before the Android
+unit tests and APK build. This validates the conversion logic against fixtures;
+it does **not** yet validate the real pinned Kala config, ONNX graph metadata,
+Sherpa model loading, or audio output. The model binary remains outside Git
+and no new voice is exposed in the app.
