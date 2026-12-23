@@ -164,6 +164,21 @@ class NepaliAksharaParserTest {
     }
 
 
+    @Test fun findsLongestLexiconBackedCaseSuffixOnlyWhenWholeWordMisses() {
+        val lexicon = mapOf(
+            "घर" to listOf("gh", "ax", "r"),
+            "विद्यालय" to listOf("b", "i", "d", "y", "aa", "l", "ax", "ay")
+        )
+        assertEquals("घर" to "हरूमा",
+            NepaliAksharaParser.findLexiconSuffixMatch("घरहरूमा", lexicon))
+        assertEquals("विद्यालय" to "हरूको",
+            NepaliAksharaParser.findLexiconSuffixMatch("विद्यालयहरूको", lexicon))
+        assertEquals(null,
+            NepaliAksharaParser.findLexiconSuffixMatch("घर", lexicon))
+        assertEquals(null,
+            NepaliAksharaParser.findLexiconSuffixMatch("घरहरूमा", mapOf("घरहरूमा" to emptyList())))
+    }
+
     @Test fun contractsOnlyDocumentedDiphthongPairs() {
         val contracted = NepaliAksharaParser.applyDiphthongContraction(
             NepaliAksharaParser.parseAksharas("अइ"))
