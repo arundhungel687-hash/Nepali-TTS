@@ -189,6 +189,39 @@ internal object NepaliAksharaParser {
         return units
     }
 
+
+    private val schwaVerbEndings = listOf(
+        "्छ", "्छन्", "्छिन्", "्छस्", "्दैन", "्दिन",
+        "हुन्छ", "हो", "थियो", "थिए", "थिएन",
+        "्न", "्ने", "्दा", "्दै", "्नुस्", "्नुहोस्"
+    )
+    private val schwaRetainingWords = setOf(
+        "अब", "आज", "भोलि", "हिजो", "पर्सि", "अहिले",
+        "यहाँ", "त्यहाँ", "जहाँ", "कहाँ", "तर", "अनि",
+        "तब", "जब", "किनभने", "धेरै", "थोरै", "केही",
+        "कोही", "साथ", "बिना", "लागि", "जस्तो"
+    )
+
+    /**
+     * Conservative word-final inherent-schwa rule ported from the pinned
+     * Ampixa spoken-Nepali frontend. Exact lexicon hits must be handled
+     * before this fallback rule by the caller.
+     */
+    fun applySchwaDeletion(
+        text: String,
+        units: List<NepaliAksharaUnit>
+    ): List<NepaliAksharaUnit> {
+        val final = units.lastOrNull { it.type == "syllable" || it.type == "vowel" }
+            ?: return units
+        if (final.type != "syllable" || !final.inherentVowel ||
+            final.phones.lastOrNull() != "ax") return units
+        val isConjunct = final.consonantChars.size > 1
+        val isVerb = schwaVerbEndings.any { text.endsWith(it) }
+        if (isConjunct || isVerb || text in schwaRetainingWords) return units
+        final.phones.removeAt(final.phones.lastIndex)
+        return units
+    }
+
     /** Apply virama-linked identical-consonant length marking within each unit. */
     fun applyGemination(units: List<NepaliAksharaUnit>): List<NepaliAksharaUnit> {
         for (unit in units) {
