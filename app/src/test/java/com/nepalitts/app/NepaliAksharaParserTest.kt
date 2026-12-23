@@ -179,6 +179,32 @@ class NepaliAksharaParserTest {
             NepaliAksharaParser.findLexiconSuffixMatch("घरहरूमा", mapOf("घरहरूमा" to emptyList())))
     }
 
+    @Test fun recognizesAllPinnedCaseSuffixFamiliesLongestFirst() {
+        val lexicon = mapOf("घर" to listOf("gh", "ax", "r"))
+        val cases = listOf(
+            "घरहरूको" to ("घर" to "हरूको"),
+            "घरहरूले" to ("घर" to "हरूले"),
+            "घरहरूमा" to ("घर" to "हरूमा"),
+            "घरहरूका" to ("घर" to "हरूका"),
+            "घरहरूलाई" to ("घर" to "हरूलाई"),
+            "घरहरूबाट" to ("घर" to "हरूबाट"),
+            "घरहरूसँग" to ("घर" to "हरूसँग"),
+            "घरलाई" to ("घर" to "लाई"),
+            "घरबाट" to ("घर" to "बाट"),
+            "घरसँग" to ("घर" to "सँग"),
+            "घरहरू" to ("घर" to "हरू"),
+            "घरमा" to ("घर" to "मा"),
+            "घरको" to ("घर" to "को"),
+            "घरका" to ("घर" to "का"),
+            "घरकी" to ("घर" to "की"),
+            "घरले" to ("घर" to "ले")
+        )
+        cases.forEach { (word, expected) ->
+            assertEquals(word, expected,
+                NepaliAksharaParser.findLexiconSuffixMatch(word, lexicon))
+        }
+    }
+
     @Test fun contractsOnlyDocumentedDiphthongPairs() {
         val contracted = NepaliAksharaParser.applyDiphthongContraction(
             NepaliAksharaParser.parseAksharas("अइ"))
