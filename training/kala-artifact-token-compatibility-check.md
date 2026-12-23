@@ -116,3 +116,36 @@ Next gate: inspect the actual graph's input/output names, tensor types/shapes,
 opset and metadata, then attempt a CPU smoke test against the exact Sherpa
 version used by the app. The large ONNX binary has not been added to Git or
 run in this environment; no Android voice or APK claim is made.
+
+
+
+## Kotlin frontend parity review (2026-12-23)
+
+A direct source-level comparison was made against the pinned upstream frontend commit
+`b7395f282b74ee50ef24a93fa6a87778cf8f6226`, including its
+`real_nepali/g2p.py`, `nepali_frontend/g2p/phonemizer.py`, and upstream
+`tests/test_real_nepali.py`.
+
+This review confirms that the current Kotlin frontend is **not yet parity-safe**:
+
+- Upstream first consults its 48,585-entry candidate lexicon, then performs a
+  longest-first lexicon-backed suffix strip, and only then uses rule G2P.
+  The Kotlin candidate currently accepts a lexicon map from its caller, but
+  the app has no approved, packaged equivalent lexicon. Testing it with an
+  empty map therefore changes real word pronunciations.
+- Upstream word-level lexicon entries may contain syllable-boundary markers
+  such as `.`; the current Kotlin rule fallback flattens akshara phones and
+  does not insert the same complete boundary stream.
+- The upstream golden cases explicitly include `चार`, `छ`, `आज`,
+  `मान्छे`, and `सञ्चार`. The current parser's base-map tests are not
+  equivalent to final G2P tests and must not be described as such.
+- The clear-standard rewrite is only the final label rewrite
+  (`ts/tsh/dz/dzh` → `ch/chh/j/jh`); it cannot compensate for missing
+  lexicon choices, normalization, suffix handling, or boundary differences.
+
+Consequently, the Kotlin G2P must remain disabled for production Kala synthesis.
+The next implementation gate is to establish a legally redistributable
+lexicon strategy (including required Google/Ampixa attribution and model
+CC-BY-SA-4.0 compatibility), then generate reference phone/token goldens from
+the pinned Python frontend and compare the complete Kotlin output. No guessed
+or rule-only replacement lexicon will be shipped.
