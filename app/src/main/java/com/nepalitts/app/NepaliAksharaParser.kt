@@ -254,6 +254,37 @@ internal object NepaliAksharaParser {
     )
 
     /**
+     * Delete a medial inherent schwa only at a verified compound boundary.
+     * Both the left and right components must be present in the supplied
+     * lexicon and contain at least two pronounced akshara units, matching
+     * the pinned Ampixa frontend's conservative compound rule.
+     */
+    fun applyCompoundSchwa(
+        text: String,
+        units: List<NepaliAksharaUnit>,
+        lexicon: Set<String>
+    ): List<NepaliAksharaUnit> {
+        if (units.isEmpty() || lexicon.isEmpty()) return units
+        val pronounced = units.indices.filter {
+            units[it].type == "syllable" || units[it].type == "vowel"
+        }
+        if (pronounced.size < 4) return units
+        for (index in units.indices) {
+            val unit = units[index]
+            if (unit.type != "syllable" || !unit.inherentVowel ||
+                unit.phones.lastOrNull() != "ax") continue
+            val leftCount = pronounced.count { it <= index }
+            val rightCount = pronounced.size - leftCount
+            if (leftCount < 2 || rightCount < 2) continue
+            val prefix = text.substring(0, unit.endExclusive)
+            val suffix = text.substring(unit.endExclusive)
+            if (prefix !in lexicon || suffix !in lexicon) continue
+            unit.phones.removeAt(unit.phones.lastIndex)
+        }
+        return units
+    }
+
+    /**
      * Conservative word-final inherent-schwa rule ported from the pinned
      * Ampixa spoken-Nepali frontend. Exact lexicon hits must be handled
      * before this fallback rule by the caller.
