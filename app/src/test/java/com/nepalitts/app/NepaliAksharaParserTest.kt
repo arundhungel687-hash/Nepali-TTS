@@ -205,6 +205,30 @@ class NepaliAksharaParserTest {
         }
     }
 
+    @Test fun joinsLexiconRootAndRuleGeneratedSuffixPhonesWithOneBoundary() {
+        assertEquals(
+            listOf("gh", "ax", "r", ".", "h", "a", "r", "u"),
+            NepaliAksharaParser.combineLexiconRootAndSuffixPhones(
+                listOf("gh", "ax", "r", "."),
+                listOf("h", "a", "r", "u")
+            )
+        )
+        assertEquals(
+            listOf("gh", "ax", "r"),
+            NepaliAksharaParser.combineLexiconRootAndSuffixPhones(
+                listOf("gh", "ax", "r"),
+                emptyList()
+            )
+        )
+        assertEquals(
+            listOf("h", "a", "r", "u"),
+            NepaliAksharaParser.combineLexiconRootAndSuffixPhones(
+                emptyList(),
+                listOf("h", "a", "r", "u")
+            )
+        )
+    }
+
     @Test fun contractsOnlyDocumentedDiphthongPairs() {
         val contracted = NepaliAksharaParser.applyDiphthongContraction(
             NepaliAksharaParser.parseAksharas("अइ"))
