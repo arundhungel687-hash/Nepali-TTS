@@ -194,6 +194,24 @@ internal object NepaliAksharaParser {
         return null
     }
 
+    /**
+     * Join lexicon phones for a known root with rule-generated suffix phones.
+     * Mirrors the pinned frontend: remove a trailing root boundary, then add
+     * exactly one boundary between non-empty root and suffix phone streams.
+     */
+    fun combineLexiconRootAndSuffixPhones(
+        rootPhones: List<String>,
+        suffixPhones: List<String>
+    ): List<String> {
+        val root = rootPhones.toMutableList()
+        while (root.lastOrNull() == ".") root.removeAt(root.lastIndex)
+        if (root.isEmpty()) return suffixPhones.toList()
+        if (suffixPhones.isEmpty()) return root
+        root += "."
+        root += suffixPhones
+        return root
+    }
+
     private val diphthongPairs = mapOf(
         ("ax" to "i") to "axj",
         ("ax" to "u") to "axw",
