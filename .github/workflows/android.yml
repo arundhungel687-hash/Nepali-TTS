@@ -81,6 +81,11 @@ jobs:
             --expect-entries 106 --expect-num-symbols 173 --expect-max-id 105
           echo "Pinned Kala config converted and its published token inventory checked."
 
+      - name: Set up Python for ONNX inspection
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Inspect pinned Kala ONNX graph
         shell: bash
         run: |
