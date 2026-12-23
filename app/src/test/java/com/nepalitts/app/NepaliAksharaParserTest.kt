@@ -125,6 +125,25 @@ class NepaliAksharaParserTest {
     }
 
 
+    @Test fun deletesMedialSchwaOnlyAtVerifiedCompoundBoundary() {
+        val source = "कककक"
+        val units = NepaliAksharaParser.applyCompoundSchwa(
+            source,
+            NepaliAksharaParser.parseAksharas(source),
+            setOf("कक")
+        )
+        assertEquals(listOf("k", "ax", "k", "k", "ax", "k", "ax"),
+            units.flatMap { it.phones })
+
+        val withoutLexiconMatch = NepaliAksharaParser.applyCompoundSchwa(
+            source,
+            NepaliAksharaParser.parseAksharas(source),
+            setOf("क", "ककक")
+        )
+        assertEquals(listOf("k", "ax", "k", "ax", "k", "ax", "k", "ax"),
+            withoutLexiconMatch.flatMap { it.phones })
+    }
+
     @Test fun appliesConservativeWordFinalSchwaDeletion() {
         val simple = NepaliAksharaParser.applySchwaDeletion(
             "घर", NepaliAksharaParser.parseAksharas("घर"))
