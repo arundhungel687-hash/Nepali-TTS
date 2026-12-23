@@ -11,9 +11,10 @@ import java.io.File
 class KalaOrtRunnerInstrumentedTest {
     @Test
     fun loadsPinnedCheckpointAndProducesFiniteWaveformOnAndroid() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val modelFile = File(context.cacheDir, "kala.onnx")
-        context.assets.open("kala.onnx").use { input ->
+        instrumentation.context.assets.open("kala.onnx").use { input ->
             modelFile.outputStream().use { output -> input.copyTo(output) }
         }
 
