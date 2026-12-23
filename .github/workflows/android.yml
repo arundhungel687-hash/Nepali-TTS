@@ -95,6 +95,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check onnx==1.17.0
           python3 - "$MODEL" "$RUNNER_TEMP/kala/kala-onnx-graph.json" <<'PY'
           import json
+          import os
           import sys
           import onnx
           from onnx import TensorProto
@@ -130,7 +131,7 @@ jobs:
           with open(sys.argv[2], "w", encoding="utf-8") as f:
               json.dump(report, f, ensure_ascii=False, indent=2)
           print(json.dumps(report, ensure_ascii=False, indent=2))
-          with open("$GITHUB_STEP_SUMMARY", "a", encoding="utf-8") as f:
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
               f.write("# Kala ONNX graph inputs\n\n")
               f.write(f"- IR version: {model.ir_version}\n")
               f.write(f"- Opsets: {report['opsets']}\n")
