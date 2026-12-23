@@ -1,6 +1,8 @@
 package com.nepalitts.app
 
+import java.io.ByteArrayInputStream
 import java.io.StringReader
+import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,6 +47,10 @@ class NepaliLexiconTsvTest {
     @Test fun emptyInputProducesEmptyLexicon() {
         assertEquals(emptyMap<String, List<String>>(), NepaliLexiconTsv.parse(""))
         assertEquals(emptyMap<String, List<String>>(), NepaliLexiconTsv.parse(StringReader("")))
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            NepaliLexiconTsv.parse(ByteArrayInputStream(byteArrayOf()))
+        )
     }
 
     @Test fun readerParserHandlesBomAndCrLfWithoutLoadingWholeString() {
@@ -52,6 +58,21 @@ class NepaliLexiconTsvTest {
         assertEquals(
             mapOf("नेपाल" to listOf("n", "e", "p", "aa", "l")),
             NepaliLexiconTsv.parse(reader)
+        )
+    }
+
+    @Test fun inputStreamParserDecodesUtf8NepaliTextAndPhones() {
+        val tsv = "\uFEFFtext\tphones\r\n" +
+            "नेपाल\tn e p aa l\r\n" +
+            "काठमाडौं\tk aa th m aa n d uw\r\n"
+        val input = ByteArrayInputStream(tsv.toByteArray(StandardCharsets.UTF_8))
+
+        assertEquals(
+            linkedMapOf(
+                "नेपाल" to listOf("n", "e", "p", "aa", "l"),
+                "काठमाडौं" to listOf("k", "aa", "th", "m", "aa", "n", "d", "uw")
+            ),
+            NepaliLexiconTsv.parse(input)
         )
     }
 }
