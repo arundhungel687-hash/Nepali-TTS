@@ -360,7 +360,7 @@ internal object NepaliAksharaParser {
             val current = phones[i]
             val next = phones.getOrNull(i + 1)
             val onset = phones.getOrNull(i + 2)
-            if (current in oralize.keys && next == "." && onset in placeToNasal.keys) {
+            if (current in oralize.keys && next == "." && onset != null && onset in placeToNasal.keys) {
                 out += oralize.getValue(current)
                 out += placeToNasal.getValue(onset!!)
                 out += "."
