@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.StringReader
 import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NepaliLexiconTsvTest {
@@ -74,5 +75,20 @@ class NepaliLexiconTsvTest {
             ),
             NepaliLexiconTsv.parse(input)
         )
+    }
+
+    @Test fun parsesLexiconSizedInputAndRetainsEveryUniqueEntry() {
+        val rowCount = 48_585
+        val source = StringBuilder("text\\tphones\\n")
+        repeat(rowCount) { index ->
+            source.append("शब्द").append(index).append("\\ts ax b d\\n")
+        }
+
+        val parsed = NepaliLexiconTsv.parse(
+            ByteArrayInputStream(source.toString().toByteArray(StandardCharsets.UTF_8))
+        )
+        assertEquals(rowCount, parsed.size)
+        assertEquals(listOf("s", "ax", "b", "d"), parsed["शब्द48584"])
+        assertTrue(parsed.containsKey("शब्द0"))
     }
 }
