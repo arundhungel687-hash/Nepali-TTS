@@ -79,9 +79,9 @@ class NepaliLexiconTsvTest {
 
     @Test fun parsesLexiconSizedInputAndRetainsEveryUniqueEntry() {
         val rowCount = 48_585
-        val source = StringBuilder("text\\tphones\\n")
+        val source = StringBuilder("text\tphones\n")
         repeat(rowCount) { index ->
-            source.append("शब्द").append(index).append("\\ts ax b d\\n")
+            source.append("शब्द").append(index).append("\ts ax b d\n")
         }
 
         val parsed = NepaliLexiconTsv.parse(
