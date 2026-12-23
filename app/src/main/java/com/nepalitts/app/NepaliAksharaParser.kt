@@ -346,6 +346,34 @@ internal object NepaliAksharaParser {
         return units
     }
 
+
+    /**
+     * Resolve lexicon-encoded anusvara across an explicit syllable boundary.
+     * The pinned frontend stores some entries as nasalized-vowel + "." +
+     * stop (for example axn . g ax); spoken output requires oral vowel +
+     * homorganic nasal + "." + stop. This operation is idempotent.
+     */
+    fun applyAnusvaraToPhoneList(phones: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < phones.size) {
+            val current = phones[i]
+            val next = phones.getOrNull(i + 1)
+            val onset = phones.getOrNull(i + 2)
+            if (current in oralize.keys && next == "." && onset in placeToNasal.keys) {
+                out += oralize.getValue(current)
+                out += placeToNasal.getValue(onset!!)
+                out += "."
+                out += onset
+                i += 3
+            } else {
+                out += current
+                i++
+            }
+        }
+        return out
+    }
+
     /** Apply virama-linked identical-consonant length marking within each unit. */
     fun applyGemination(units: List<NepaliAksharaUnit>): List<NepaliAksharaUnit> {
         for (unit in units) {
