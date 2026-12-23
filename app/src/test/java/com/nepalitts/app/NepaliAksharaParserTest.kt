@@ -128,7 +128,7 @@ class NepaliAksharaParserTest {
     @Test fun appliesConservativeWordFinalSchwaDeletion() {
         val simple = NepaliAksharaParser.applySchwaDeletion(
             "घर", NepaliAksharaParser.parseAksharas("घर"))
-        assertEquals(listOf("gh", "ax"), simple.flatMap { it.phones })
+        assertEquals(listOf("gh", "ax", "r"), simple.flatMap { it.phones })
 
         val conjunct = NepaliAksharaParser.applySchwaDeletion(
             "शब्द", NepaliAksharaParser.parseAksharas("शब्द"))
@@ -141,6 +141,25 @@ class NepaliAksharaParserTest {
         val retainedVerb = NepaliAksharaParser.applySchwaDeletion(
             "गर्छ", NepaliAksharaParser.parseAksharas("गर्छ"))
         assertEquals("ax", retainedVerb.last().phones.last())
+    }
+
+
+    @Test fun contractsOnlyDocumentedDiphthongPairs() {
+        val contracted = NepaliAksharaParser.applyDiphthongContraction(
+            NepaliAksharaParser.parseAksharas("अइ"))
+        assertEquals(1, contracted.size)
+        assertEquals(listOf("axj"), contracted.single().phones)
+        assertEquals("अइ", contracted.single().text)
+
+        val au = NepaliAksharaParser.applyDiphthongContraction(
+            NepaliAksharaParser.parseAksharas("आउ"))
+        assertEquals(listOf("aaw"), au.single().phones)
+
+        val notContracted = NepaliAksharaParser.applyDiphthongContraction(
+            NepaliAksharaParser.parseAksharas("इआ"))
+        assertEquals(2, notContracted.size)
+        assertEquals(listOf("i"), notContracted[0].phones)
+        assertEquals(listOf("aa"), notContracted[1].phones)
     }
 
     @Test fun parsesIndependentVowels() {
