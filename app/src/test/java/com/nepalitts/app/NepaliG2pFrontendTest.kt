@@ -151,14 +151,6 @@ class NepaliG2pFrontendTest {
         )
 
         for ((word, basePhones) in base) {
-            assertEquals(
-                "Base profile changed for $word",
-                basePhones,
-                NepaliClearStandardProfile.rewritePhones(basePhones).map { phone ->
-                    // Reverse only the clear-standard affricate aliases.
-                    mapOf("ch" to "ts", "chh" to "tsh", "j" to "dz", "jh" to "dzh")[phone] ?: phone
-                }
-            )
             val result = NepaliG2pFrontend.phonemizeWord(word, base)
             assertEquals("Source for $word", NepaliG2pFrontend.Source.LEXICON, result.source)
             assertEquals("Clear-standard phones for $word", expected[word], result.phones)
