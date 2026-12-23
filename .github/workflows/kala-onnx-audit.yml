@@ -6,6 +6,7 @@ on:
       - nepali-voice-quality-v2
     paths:
       - '.github/workflows/kala-onnx-audit.yml'
+      - 'training/scripts/kala_onnx_cpu_smoke.py'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,9 @@ jobs:
           mkdir -p audit
           MODEL_URL="https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx"
           curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$MODEL_URL" --output audit/kala.onnx
+          curl --fail --location --retry 3 \
+            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/config.json" \
+            --output audit/config.json
           echo "Expected SHA256: ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd"
           echo "Actual SHA256:"
           sha256sum audit/kala.onnx
@@ -103,6 +107,19 @@ jobs:
           PY
           cat audit/summary.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Run pinned frontend and Kala ONNX CPU inference smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "numpy==1.26.4" "onnxruntime==1.20.1"
+          git clone https://github.com/Ampixa/nepa-newa-text-frontend.git "$RUNNER_TEMP/nepa-newa-text-frontend"
+          git -C "$RUNNER_TEMP/nepa-newa-text-frontend" checkout b7395f282b74ee50ef24a93fa6a87778cf8f6226
+          python training/scripts/kala_onnx_cpu_smoke.py \
+            --model audit/kala.onnx \
+            --config audit/config.json \
+            --frontend "$RUNNER_TEMP/nepa-newa-text-frontend" \
+            --output-dir audit/samples
+
       - name: Upload graph inspection report
         uses: actions/upload-artifact@v4
         with:
@@ -110,5 +127,6 @@ jobs:
           path: |
             audit/kala-onnx-graph.json
             audit/summary.md
+            audit/samples/*.wav
           if-no-files-found: error
           retention-days: 14
