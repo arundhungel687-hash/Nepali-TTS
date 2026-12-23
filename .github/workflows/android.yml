@@ -81,6 +81,76 @@ jobs:
             --expect-entries 106 --expect-num-symbols 173 --expect-max-id 105
           echo "Pinned Kala config converted and its published token inventory checked."
 
+      - name: Inspect pinned Kala ONNX graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kala"
+          MODEL="$RUNNER_TEMP/kala/kala.onnx"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
+            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx" \
+            --output "$MODEL"
+          echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
+          test "$(stat -c '%s' "$MODEL")" = "77746361"
+          python3 -m pip install --disable-pip-version-check onnx==1.17.0
+          python3 - "$MODEL" "$RUNNER_TEMP/kala/kala-onnx-graph.json" <<'PY'
+          import json
+          import sys
+          import onnx
+          from onnx import TensorProto
+
+          model = onnx.load(sys.argv[1], load_external_data=False)
+          graph = model.graph
+
+          def describe(value):
+              tensor = value.type.tensor_type
+              shape = []
+              if tensor.HasField("shape"):
+                  for dim in tensor.shape.dim:
+                      if dim.HasField("dim_value"):
+                          shape.append(dim.dim_value)
+                      elif dim.HasField("dim_param"):
+                          shape.append(dim.dim_param)
+                      else:
+                          shape.append("?")
+              dtype = TensorProto.DataType.Name(tensor.elem_type) if tensor.elem_type else "UNSPECIFIED"
+              return {"name": value.name, "dtype": dtype, "shape": shape}
+
+          report = {
+              "ir_version": model.ir_version,
+              "opsets": [{"domain": item.domain or "ai.onnx", "version": item.version} for item in model.opset_import],
+              "inputs": [describe(item) for item in graph.input],
+              "outputs": [describe(item) for item in graph.output],
+              "initializer_count": len(graph.initializer),
+              "external_tensor_initializers": [
+                  item.name for item in graph.initializer
+                  if item.data_location == onnx.TensorProto.EXTERNAL
+              ],
+          }
+          with open(sys.argv[2], "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          with open("$GITHUB_STEP_SUMMARY", "a", encoding="utf-8") as f:
+              f.write("# Kala ONNX graph inputs\n\n")
+              f.write(f"- IR version: {model.ir_version}\n")
+              f.write(f"- Opsets: {report['opsets']}\n")
+              for group in ("inputs", "outputs"):
+                  f.write(f"\n## {group.title()}\n")
+                  for item in report[group]:
+                      f.write(f"- {item['name']}: {item['dtype']} {item['shape']}\n")
+              f.write(f"\n- Initializers: {report['initializer_count']}\n")
+              f.write(f"- External tensor initializers: {report['external_tensor_initializers']}\n")
+          PY
+          cp "$RUNNER_TEMP/kala/kala-onnx-graph.json" kala-onnx-graph.json
+
+      - name: Upload Kala graph inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kala-ONNX-Graph-Audit
+          path: kala-onnx-graph.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
