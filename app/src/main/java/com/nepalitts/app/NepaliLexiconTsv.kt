@@ -9,6 +9,8 @@ package com.nepalitts.app
  */
 internal object NepaliLexiconTsv {
     fun parse(content: String): Map<String, List<String>> {
+        if (content.isEmpty()) return emptyMap()
+
         val lines = content.lineSequence().iterator()
         if (!lines.hasNext()) return emptyMap()
 
