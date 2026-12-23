@@ -1,5 +1,6 @@
 package com.nepalitts.app
 
+import java.io.StringReader
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,5 +44,14 @@ class NepaliLexiconTsvTest {
 
     @Test fun emptyInputProducesEmptyLexicon() {
         assertEquals(emptyMap<String, List<String>>(), NepaliLexiconTsv.parse(""))
+        assertEquals(emptyMap<String, List<String>>(), NepaliLexiconTsv.parse(StringReader("")))
+    }
+
+    @Test fun readerParserHandlesBomAndCrLfWithoutLoadingWholeString() {
+        val reader = StringReader("\uFEFFtext\tphones\r\nनेपाल\tn e p aa l\r\n")
+        assertEquals(
+            mapOf("नेपाल" to listOf("n", "e", "p", "aa", "l")),
+            NepaliLexiconTsv.parse(reader)
+        )
     }
 }
