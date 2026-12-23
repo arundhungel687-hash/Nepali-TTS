@@ -24,4 +24,23 @@ class NepaliNumberNormalizerTest {
         assertEquals(listOf("शून्य"), NepaliNumberNormalizer.cardinal(0))
         assertEquals(listOf("नब्बे", "करोड"), NepaliNumberNormalizer.cardinal(900000000))
     }
+
+    @Test fun matchesPinnedFrontendCardinalCompositionVectors() {
+        assertEquals(listOf("दुई", "सय", "पचास"), NepaliNumberNormalizer.cardinal(250))
+        assertEquals(listOf("तीन", "सय", "पैंसट्ठी"), NepaliNumberNormalizer.cardinal(365))
+        assertEquals(
+            listOf("एक", "हजार", "दुई", "सय", "चौँतिस"),
+            NepaliNumberNormalizer.cardinal(1234)
+        )
+        assertEquals(
+            listOf("एक", "करोड", "एक", "लाख", "एक", "हजार", "एक", "सय", "एक"),
+            NepaliNumberNormalizer.cardinal(10_101_101)
+        )
+    }
+
+    @Test fun parsesMixedAsciiAndDevanagariDigitsAsOneRun() {
+        assertEquals("एक्काइस", NepaliNumberNormalizer.normalize("२1"))
+        assertEquals("पच्चिस", NepaliNumberNormalizer.normalize("2५"))
+    }
+
 }
