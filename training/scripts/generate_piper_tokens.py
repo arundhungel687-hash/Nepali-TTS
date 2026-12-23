@@ -51,10 +51,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path, help="pinned Piper config.json")
     parser.add_argument("output", type=Path, help="destination tokens.txt")
+    parser.add_argument("--expect-entries", type=int)
+    parser.add_argument("--expect-num-symbols", type=int)
+    parser.add_argument("--expect-max-id", type=int)
     args = parser.parse_args()
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
     content = render_tokens(config)
+    ids = [int(line.rsplit(" ", 1)[1]) for line in content.splitlines()]
+    if args.expect_entries is not None and len(ids) != args.expect_entries:
+        raise SystemExit(f"expected {args.expect_entries} tokens, got {len(ids)}")
+    if args.expect_num_symbols is not None and config["num_symbols"] != args.expect_num_symbols:
+        raise SystemExit(
+            f"expected num_symbols={args.expect_num_symbols}, got {config['num_symbols']}"
+        )
+    if args.expect_max_id is not None and max(ids) != args.expect_max_id:
+        raise SystemExit(f"expected max token ID {args.expect_max_id}, got {max(ids)}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(content, encoding="utf-8", newline="\n")
     print(f"Wrote {len(content.splitlines())} token entries to {args.output}")
