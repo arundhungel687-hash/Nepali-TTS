@@ -94,3 +94,25 @@ unit tests and APK build. This validates the conversion logic against fixtures;
 it does **not** yet validate the real pinned Kala config, ONNX graph metadata,
 Sherpa model loading, or audio output. The model binary remains outside Git
 and no new voice is exposed in the app.
+
+
+## Pinned config inspection and ONNX input caution (2026-12-23)
+
+The pinned Hugging Face `config.json` page exposes a 106-entry `phoneme_id_map`
+with IDs 0–105 and `num_symbols=173`. The CI workflow now downloads that exact
+revision and checks the real file (not just fixtures) before converting it.
+The converter preserves original IDs and does not renumber the map.
+
+A separate important compatibility caution was found in Ampixa's training
+guide: its custom ONNX exporter says multi-speaker/prosody models can expose
+`input, input_lengths, scales, sid[, prosody_features]`; the model card's
+short input summary lists only `input, input_lengths, scales, sid`. The
+training guide also records a base `prosody_dim=16`. Until the actual ONNX
+graph is inspected, we must treat the optional `prosody_features` input as
+unresolved. Standard Sherpa Piper metadata and a generated `tokens.txt` do
+not by themselves prove the graph can load in Sherpa-ONNX v2.0.4.
+
+Next gate: inspect the actual graph's input/output names, tensor types/shapes,
+opset and metadata, then attempt a CPU smoke test against the exact Sherpa
+version used by the app. The large ONNX binary has not been added to Git or
+run in this environment; no Android voice or APK claim is made.
