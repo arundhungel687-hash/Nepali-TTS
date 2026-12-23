@@ -169,6 +169,57 @@ internal object NepaliAksharaParser {
     fun parseBasePhones(text: String): List<String> =
         parseAksharas(text).flatMap { it.phones }
 
+
+    private val diphthongPairs = mapOf(
+        ("ax" to "i") to "axj",
+        ("ax" to "u") to "axw",
+        ("aa" to "i") to "aaj",
+        ("aa" to "u") to "aaw",
+        ("o" to "i") to "oj",
+        ("e" to "u") to "ew",
+        ("o" to "u") to "ow",
+        ("axn" to "i") to "axjn",
+        ("axn" to "u") to "axwn",
+        ("aan" to "i") to "aajn",
+        ("aan" to "u") to "aawn",
+        ("on" to "i") to "ojn",
+        ("on" to "u") to "own"
+    )
+
+    /**
+     * Contract only the vowel + independent i/u sequences explicitly
+     * listed by the pinned Ampixa frontend. Other vowel sequences remain
+     * separate to avoid speculative pronunciation changes.
+     */
+    fun applyDiphthongContraction(
+        units: List<NepaliAksharaUnit>
+    ): List<NepaliAksharaUnit> {
+        val out = mutableListOf<NepaliAksharaUnit>()
+        var i = 0
+        while (i < units.size) {
+            val current = units[i]
+            val next = units.getOrNull(i + 1)
+            val nextPhone = next?.phones?.singleOrNull()
+            val lastPhone = current.phones.lastOrNull()
+            val diphthong = if (next?.type == "vowel" && nextPhone in listOf("i", "u") &&
+                lastPhone != null) diphthongPairs[lastPhone to nextPhone] else null
+            if (next != null && diphthong != null) {
+                val mergedPhones = current.phones.toMutableList()
+                mergedPhones[mergedPhones.lastIndex] = diphthong
+                out += current.copy(
+                    text = current.text + next.text,
+                    endExclusive = next.endExclusive,
+                    phones = mergedPhones
+                )
+                i += 2
+            } else {
+                out += current
+                i++
+            }
+        }
+        return out
+    }
+
     /**
      * Resolve anusvara before a following plosive/affricate to its
      * homorganic nasal. Chandrabindu remains vowel nasalization.
