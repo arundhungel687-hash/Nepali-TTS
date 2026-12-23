@@ -201,7 +201,7 @@ internal object NepaliAksharaParser {
             val next = units.getOrNull(i + 1)
             val nextPhone = next?.phones?.singleOrNull()
             val lastPhone = current.phones.lastOrNull()
-            val diphthong = if (next?.type == "vowel" && nextPhone in listOf("i", "u") &&
+            val diphthong = if (next?.type == "vowel" && nextPhone != null && nextPhone in listOf("i", "u") &&
                 lastPhone != null) diphthongPairs[lastPhone to nextPhone] else null
             if (next != null && diphthong != null) {
                 val mergedPhones = current.phones.toMutableList()
