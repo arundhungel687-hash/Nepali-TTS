@@ -124,6 +124,25 @@ class NepaliAksharaParserTest {
         assertEquals(listOf("k", "ax"), unrelated[0].phones)
     }
 
+
+    @Test fun appliesConservativeWordFinalSchwaDeletion() {
+        val simple = NepaliAksharaParser.applySchwaDeletion(
+            "घर", NepaliAksharaParser.parseAksharas("घर"))
+        assertEquals(listOf("gh", "ax"), simple.flatMap { it.phones })
+
+        val conjunct = NepaliAksharaParser.applySchwaDeletion(
+            "शब्द", NepaliAksharaParser.parseAksharas("शब्द"))
+        assertEquals(listOf("s", "ax", "b", "d", "ax"), conjunct.flatMap { it.phones })
+
+        val retainedAdverb = NepaliAksharaParser.applySchwaDeletion(
+            "आज", NepaliAksharaParser.parseAksharas("आज"))
+        assertEquals(listOf("aa", "dz", "ax"), retainedAdverb.flatMap { it.phones })
+
+        val retainedVerb = NepaliAksharaParser.applySchwaDeletion(
+            "गर्छ", NepaliAksharaParser.parseAksharas("गर्छ"))
+        assertEquals("ax", retainedVerb.last().phones.last())
+    }
+
     @Test fun parsesIndependentVowels() {
         assertEquals(listOf("aa", "i", "u", "r", "i"), NepaliAksharaParser.parseBasePhones("आइउऋ"))
     }
