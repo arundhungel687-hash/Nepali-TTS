@@ -101,4 +101,33 @@ class NepaliG2pFrontendTest {
 
         assertEquals(listOf("axj"), contracted.flatMap { it.phones })
     }
+
+    @Test fun wordFinalViramaSuppressesInherentSchwa() {
+        val units = NepaliAksharaParser.parseAksharas("क्")
+
+        assertEquals(listOf("k"), units.flatMap { it.phones })
+        assertEquals(true, units.single().finalVirama)
+    }
+
+    @Test fun nuktaMarkedFaUsesItsDistinctPhone() {
+        val units = NepaliAksharaParser.parseAksharas("फ़")
+        NepaliAksharaParser.applySchwaDeletion("फ़", units)
+
+        assertEquals(listOf("f"), units.flatMap { it.phones })
+    }
+
+    @Test fun longIMatraMapsToTheFrontendLongVowelPhone() {
+        val units = NepaliAksharaParser.parseAksharas("की")
+
+        assertEquals(listOf("k", "i"), units.flatMap { it.phones })
+    }
+
+    @Test fun parserSourceSpansCoverEveryConsumedCodeUnit() {
+        val text = "किताब"
+        val units = NepaliAksharaParser.parseAksharas(text)
+
+        assertEquals(text, units.joinToString("") { it.text })
+        assertEquals(0, units.first().start)
+        assertEquals(text.length, units.last().endExclusive)
+    }
 }
