@@ -1,0 +1,61 @@
+# Kala VITS Artifact and Android Frontend Compatibility — Detailed Check
+
+Date: 2026-12-23
+Branch: `nepali-voice-quality-v2`
+Model revision inspected: `90a66e818fbb4e19a8ba9b191da422a70e46a296`
+
+## Verified artifact facts
+
+The pinned Hugging Face revision exposes:
+- `real_nepali_v02_kala.fp32.onnx`: 77.7 MB, SHA-256 `ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd`.
+- `config.json`: 3.53 kB.
+- `speaker_id_map.json`.
+- The repository also includes a 935 MB training checkpoint, which is not needed for Android inference and must not be downloaded into the app.
+- Model sample rate: 22,050 Hz.
+- The ONNX model card lists inputs `input`, `input_lengths`, `scales`, and `sid`.
+- Config reports `num_symbols=173`, `num_speakers=6`, `phoneme_type=text`, `phoneme_map={}`, and a `phoneme_id_map`.
+
+## Critical frontend/token finding
+
+This model is not compatible with the app's current raw Piper/eSpeak phonemizer path merely because both are called Nepali VITS:
+- The model card says it was trained using Ampixa `real_nepali` G2P, not eSpeak.
+- The config's phone map explicitly includes model-specific symbols such as `axn`, `aan`, `axj`, `axw`, `ew`, `ow`, `sx`, `ny`, `nx`, geminated consonants, and the clear-standard affricates `ch/chh/j/jh`.
+- The current app's production `NepaliTtsEngine.phonemes()` still calls `piperPhonemizeText(text, "ne")`; it does not call the isolated Kotlin `NepaliG2pFrontend`.
+- The current Kotlin parser/profile does not yet demonstrate complete coverage of every model symbol or exact token-ID equivalence. Its tests prove selected parser cases, not full frontend parity.
+- The existing app's `OfflineTtsVitsModelConfig` loader requires a Sherpa `tokens.txt` file beside the ONNX. The Kala model repository advertises a Piper `config.json` with `phoneme_id_map`; do not assume that file is interchangeable with Sherpa's `tokens.txt`. A deterministic, tested conversion may be required, or Sherpa's Piper-specific model path must be verified.
+
+## Speaker metadata resolution
+
+The model config has six speaker slots:
+- algenib=0
+- barsha=1
+- kala=2
+- slr143_F=3
+- slr43_0546=4
+- slr43_2099=5
+
+The public speaker table exposes five voices (IDs 1–5); algenib is explicitly described as synthetic training data excluded from the public v0.2 release. Therefore ID 0 must not be exposed as a selectable voice. The public card recommends kala (ID 2) and barsha (ID 1), but does not provide trustworthy male/female labels for these human speakers. Do not label by gender without evidence.
+
+## Current app compatibility blockers
+
+1. Production synthesis always uses eSpeak/Piper phonemization and cannot feed Kala's expected G2P symbols.
+2. The Kotlin G2P is an isolated candidate, not yet full parity; inventory and ID mapping coverage are not certified.
+3. The app's current VITS loader expects Sherpa `tokens.txt`; the model repository supplies Piper `config.json`, so the artifact packaging path needs proof.
+4. The app's current `NepaliTtsService` only advertises Chitwan and Google voices; no Kala speaker names are exposed.
+5. The current installer accepts fixed tar.bz2 archives and requires a model-specific archive SHA-256, exact byte count, ONNX, tokens, and metadata. A new Kala package must be built and checksum-pinned; do not add an unverified URL.
+6. License: model repository declares CC-BY-SA-4.0. Review attribution/share-alike obligations and include third-party G2P/lexicon notices before redistribution.
+
+## Next safe implementation sequence
+
+1. Fetch only the small pinned `config.json` and `speaker_id_map.json`; record their hashes and verify all phone IDs, including sparse/blank insertion behavior.
+2. Inspect the model graph with ONNX tooling in a disposable CI job (do not add the 935 MB checkpoint). Record exact input/output tensor names, dtypes, ranks, opset, sample-rate metadata and whether Sherpa loads it directly.
+3. Determine the correct Sherpa Piper token-file conversion from the pinned config and validate it against reference Piper inference.
+4. Build an isolated host-side smoke test using the exact upstream G2P + model and compare phones/token IDs for the app's Nepali benchmark.
+5. Port the exact required G2P/tokenizer to Kotlin; add an exhaustive test that every emitted symbol maps to exactly one valid model ID and that special tokens/blank insertion match upstream.
+6. Only then build a separate Android test loader. Keep it opt-in and preserve current voices as fallbacks.
+7. Measure CPU inference, cold-start, memory, thermal load, battery and actual audio on Galaxy A23.
+8. Run TalkBack coexistence, cancellation, swipe navigation and service restart tests before exposing any new system voice.
+
+## Decision
+
+The pinned model is a real Piper-family VITS candidate and is worth testing in an isolated harness. It is **not yet a drop-in replacement** for the current production app. No model has been installed, run or listened to on an Android device in this work. No APK quality upgrade is approved.
