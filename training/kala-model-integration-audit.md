@@ -30,6 +30,15 @@ It is **not yet proven drop-in compatible**:
 - The app's current Piper phonemizer cannot be assumed to emit Kala's exact phone sequence or token IDs.
 - The model card's Piper CLI example is useful evidence of the model family, but Android Sherpa compatibility still needs graph/config/tokens validation.
 
+## Sherpa-ONNX v2.0.4 graph-input gate (verified from source)
+
+The pinned Sherpa-ONNX v2.0.4 implementation in `sherpa-onnx/csrc/offline-tts-vits-model.cc` was inspected:
+- Its Piper/Coqui VITS path constructs `input`, `input_lengths`, and `scales`, then conditionally supplies `sid` only when input name 4 is exactly `sid`, and `langid` only when input name 5 is exactly `langid`.
+- It does not construct or pass a `prosody_features` tensor.
+- Ampixa's training guide documents that its custom simple exporter can emit `input, input_lengths, scales, sid[, prosody_features]` when the model has multiple speakers / nonzero prosody dimension.
+
+Therefore, if the released Kala ONNX graph actually has a required `prosody_features` input, the standard Sherpa-ONNX v2.0.4 Piper VITS path cannot satisfy that graph input contract as-is. A successful token-map conversion or model metadata inspection does not establish runtime compatibility. The actual released ONNX graph's input names, element types, ranks and required dimensions must be inspected before deciding whether to use Sherpa, patch the model graph, or use a separate ONNX Runtime inference path. Do not attempt production integration by merely renaming files or adding Piper metadata.
+
 ## Voice-quality evidence and limitations
 
 - The model card recommends Kala for production/demo and Barsha second.
@@ -55,4 +64,4 @@ The model card declares CC-BY-SA-4.0 for model weights and code; the listed Open
 
 ## Decision
 
-**Promising candidate for the next isolated Android VITS proof of concept; not approved for production integration or APK release yet.** It may offer a smaller and more app-compatible path than Matcha, but the custom G2P, speaker metadata, quality limitations and CC-BY-SA obligations must be handled first.
+**Promising candidate for the next isolated Android VITS proof of concept; not approved for production integration or APK release yet.** It may offer a smaller and more app-compatible path than Matcha, but the custom G2P, speaker metadata, possible extra graph input, quality limitations and CC-BY-SA obligations must be handled first.
