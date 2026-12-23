@@ -5,12 +5,12 @@ import org.junit.Test
 
 class NepaliLexiconTsvTest {
     @Test fun readsTextAndPhonesColumnsAndKeepsFirstVariant() {
-        val tsv = """
-            text	normalized	phones	ipa	style
-            घर	घर	gh ax r		spoken_nepali
-            अंग	अंग	axn . g ax		spoken_nepali
-            घर	घर	gh ax . r		spoken_nepali
-        """.trimIndent()
+        val tsv = listOf(
+            "text\tnormalized\tphones\tipa\tstyle",
+            "घर\tघर\tgh ax r\t\tspoken_nepali",
+            "अंग\tअंग\taxn . g ax\t\tspoken_nepali",
+            "घर\tघर\tgh ax . r\t\tspoken_nepali"
+        ).joinToString("\n")
 
         assertEquals(
             linkedMapOf(
@@ -22,19 +22,19 @@ class NepaliLexiconTsvTest {
     }
 
     @Test fun acceptsReorderedColumnsAndSkipsMalformedRows() {
-        val tsv = """
-            phones	status	text
-            k ax	candidate	क
-            malformed
-            	ignored	
-        """.trimIndent()
+        val tsv = listOf(
+            "phones\tstatus\ttext",
+            "k ax\tcandidate\tक",
+            "malformed",
+            "\tignored\t"
+        ).joinToString("\n")
 
         assertEquals(mapOf("क" to listOf("k", "ax")), NepaliLexiconTsv.parse(tsv))
     }
 
     @Test fun rejectsMissingRequiredColumns() {
         try {
-            NepaliLexiconTsv.parse("word\tpronunciation\nघर\tgh ax")
+            NepaliLexiconTsv.parse("word\\tpronunciation\\nघर\\tgh ax")
             throw AssertionError("Expected invalid header to be rejected")
         } catch (_: IllegalArgumentException) {
             // expected
