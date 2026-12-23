@@ -157,6 +157,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Compile isolated Kala ONNX Runtime proof of concept
+        run: gradle --no-daemon --stacktrace :kala-poc:compileDebugKotlin
+
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
