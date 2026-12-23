@@ -1,0 +1,104 @@
+name: Audit Kala ONNX Graph
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: Inspect pinned Kala ONNX graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download pinned model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          MODEL_URL="https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$MODEL_URL" --output audit/kala.onnx
+          echo "Expected SHA256: ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd"
+          echo "Actual SHA256:"
+          sha256sum audit/kala.onnx
+          echo "Expected size: 77746361 bytes"
+          stat -c 'Actual size: %s bytes' audit/kala.onnx
+          echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  audit/kala.onnx" | sha256sum --check -
+
+      - name: Install ONNX inspection library
+        run: python3 -m pip install --disable-pip-version-check onnx==1.17.0
+
+      - name: Inspect graph inputs, outputs and opsets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import onnx
+          from onnx import TensorProto
+
+          path = "audit/kala.onnx"
+          model = onnx.load(path, load_external_data=False)
+          graph = model.graph
+
+          def describe(value):
+              tensor = value.type.tensor_type
+              shape = []
+              if tensor.HasField("shape"):
+                  for dim in tensor.shape.dim:
+                      if dim.HasField("dim_value"):
+                          shape.append(dim.dim_value)
+                      elif dim.HasField("dim_param"):
+                          shape.append(dim.dim_param)
+                      else:
+                          shape.append("?")
+              dtype = TensorProto.DataType.Name(tensor.elem_type) if tensor.elem_type else "UNSPECIFIED"
+              return {"name": value.name, "dtype": dtype, "shape": shape}
+
+          initializer_names = {item.name for item in graph.initializer}
+          inputs = [describe(item) for item in graph.input]
+          outputs = [describe(item) for item in graph.output]
+          report = {
+              "model": path,
+              "ir_version": model.ir_version,
+              "opsets": [{"domain": item.domain or "ai.onnx", "version": item.version} for item in model.opset_import],
+              "graph_name": graph.name,
+              "inputs": inputs,
+              "outputs": outputs,
+              "initializer_count": len(graph.initializer),
+              "initializer_names": sorted(initializer_names),
+              "graph_input_count": len(inputs),
+              "graph_output_count": len(outputs),
+              "external_tensor_initializers": [
+                  item.name for item in graph.initializer
+                  if item.data_location == onnx.TensorProto.EXTERNAL
+              ],
+          }
+          with open("audit/kala-onnx-graph.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          with open("audit/summary.md", "w", encoding="utf-8") as f:
+              f.write("# Kala ONNX graph inspection\n\n")
+              f.write(f"- IR version: {model.ir_version}\n")
+              f.write(f"- Opsets: {report['opsets']}\n")
+              f.write(f"- Inputs: {len(inputs)}\n")
+              for item in inputs:
+                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\n")
+              f.write(f"- Outputs: {len(outputs)}\n")
+              for item in outputs:
+                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\n")
+              f.write(f"- Initializers: {len(graph.initializer)}\n")
+              f.write(f"- External tensor initializers: {report['external_tensor_initializers']}\n")
+          PY
+          cat audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload graph inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kala-ONNX-Graph-Audit
+          path: |
+            audit/kala-onnx-graph.json
+            audit/summary.md
+          if-no-files-found: error
+          retention-days: 14
