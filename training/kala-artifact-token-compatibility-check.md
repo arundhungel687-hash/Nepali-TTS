@@ -59,3 +59,23 @@ The public speaker table exposes five voices (IDs 1–5); algenib is explicitly 
 ## Decision
 
 The pinned model is a real Piper-family VITS candidate and is worth testing in an isolated harness. It is **not yet a drop-in replacement** for the current production app. No model has been installed, run or listened to on an Android device in this work. No APK quality upgrade is approved.
+
+
+## Sherpa conversion route confirmed (2026-12-23)
+
+The official Sherpa-ONNX Piper conversion guide documents a direct conversion from a Piper `config.json`:
+- Write each entry from `phoneme_id_map` to `tokens.txt` as `symbol id`.
+- Add ONNX metadata including `model_type=vits`, `comment=piper`, language, voice, `has_espeak=1`, `n_speakers`, and `sample_rate`.
+- Sherpa's VITS API supports pre-phonemized input through token strings, so the Android app can in principle supply custom G2P symbols through `GenerationConfig.tokens` rather than passing eSpeak phoneme codepoints.
+
+This removes one uncertainty: a Piper-family config can be transformed into the file layout expected by Sherpa, using the documented conversion pattern. It does **not** prove this particular Kala ONNX graph will load in Sherpa v2.0.4. The graph still needs metadata injection, graph inspection, a real Sherpa CPU smoke test, and exact G2P/token parity.
+
+Important implementation detail: the current `NepaliTtsService` already has a token-string generation branch for the old Seto Bagh experiment, but the current model resolver and voice discovery expose only Chitwan and Google. Reuse of that branch for Kala would require a separate model/speaker selection path and must not alter the current voices.
+
+Official reference:
+- https://k2-fsa.github.io/sherpa/onnx/tts/piper.html
+- https://k2-fsa.github.io/sherpa/onnx/c-api/html/tts.html
+
+## Updated decision
+
+Kala now has a plausible Sherpa packaging route: generate `tokens.txt` from its pinned `phoneme_id_map`, attach the required Piper metadata, and feed exact G2P token strings to Sherpa. This is a **candidate route only**; no model conversion, graph load, Android inference, or audio listening has yet been performed.
