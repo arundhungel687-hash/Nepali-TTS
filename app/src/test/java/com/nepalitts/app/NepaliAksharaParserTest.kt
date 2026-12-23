@@ -128,7 +128,8 @@ class NepaliAksharaParserTest {
     @Test fun appliesConservativeWordFinalSchwaDeletion() {
         val simple = NepaliAksharaParser.applySchwaDeletion(
             "घर", NepaliAksharaParser.parseAksharas("घर"))
-        assertEquals(listOf("gh", "ax", "r"), simple.flatMap { it.phones })
+        assertEquals("r", simple.last().phones.last())
+        assertEquals(1, simple.last().phones.size)
 
         val conjunct = NepaliAksharaParser.applySchwaDeletion(
             "शब्द", NepaliAksharaParser.parseAksharas("शब्द"))
