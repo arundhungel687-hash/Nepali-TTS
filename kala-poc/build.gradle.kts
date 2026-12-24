@@ -8,7 +8,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        minSdk = 23
+        // ONNX Runtime 1.32.0 requires API 24; this is an isolated POC module.
+        // The production :app module keeps its existing minSdk unchanged.
+        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
