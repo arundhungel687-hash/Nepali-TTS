@@ -16,6 +16,7 @@ jobs:
   build:
     name: Build Nepali TTS
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -172,6 +173,7 @@ jobs:
           echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
 
       - name: Run Kala ONNX inference on Android emulator
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub-hosted Linux runners disable KVM acceleration. The emulator
