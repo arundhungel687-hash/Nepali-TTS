@@ -210,6 +210,28 @@ jobs:
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
+      # The parity test skips itself during ordinary local builds when the
+      # upstream fixtures are absent. CI must prove that the generated fixtures
+      # were present and that the differential test actually executed.
+      - name: Require Kotlin G2P parity test execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="app/build/test-results/testDebugUnitTest/TEST-com.nepalitts.app.NepaliG2pFrontendParityTest.xml"
+          test -s "$REPORT"
+          grep -Eq '<testsuite[^>]*tests="1"' "$REPORT"
+          grep -Eq '<testsuite[^>]*failures="0"' "$REPORT"
+          grep -Eq '<testsuite[^>]*skipped="0"' "$REPORT"
+          echo "Verified: Kotlin G2P parity test executed against pinned Python fixtures."
+
+      - name: Upload G2P parity test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nepali-G2P-Parity-Test-Report
+          path: app/build/test-results/testDebugUnitTest/TEST-com.nepalitts.app.NepaliG2pFrontendParityTest.xml
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
