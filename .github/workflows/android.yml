@@ -87,6 +87,27 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Generate pinned Python G2P parity fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          FRONTEND_SHA="b7395f282b74ee50ef24a93fa6a87778cf8f6226"
+          ARCHIVE="$RUNNER_TEMP/nepali-frontend.tar.gz"
+          curl --fail --location --retry 3 --connect-timeout 30 \
+            "https://github.com/Ampixa/nepa-newa-text-frontend/archive/$FRONTEND_SHA.tar.gz" \
+            --output "$ARCHIVE"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP"
+          FRONTEND_ROOT="$RUNNER_TEMP/nepa-newa-text-frontend-$FRONTEND_SHA"
+          test -s "$FRONTEND_ROOT/data/frontend/candidates_lexicon.tsv"
+          mkdir -p app/src/test/resources
+          python3 training/scripts/generate_g2p_reference.py \
+            --frontend-root "$FRONTEND_ROOT" \
+            --output app/src/test/resources/g2p-reference.tsv
+          cp "$FRONTEND_ROOT/data/frontend/candidates_lexicon.tsv" \
+            app/src/test/resources/candidates_lexicon.tsv
+          echo "Pinned upstream frontend and its test-only lexicon are ready."
+          echo "Neither third-party lexicon nor generated fixtures are committed or packaged in the APK."
+
       - name: Inspect pinned Kala ONNX graph
         shell: bash
         run: |
