@@ -1,6 +1,5 @@
 package com.nepalitts.app
 
-import java.io.BufferedReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
