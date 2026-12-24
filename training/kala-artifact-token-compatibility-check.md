@@ -149,3 +149,22 @@ lexicon strategy (including required Google/Ampixa attribution and model
 CC-BY-SA-4.0 compatibility), then generate reference phone/token goldens from
 the pinned Python frontend and compare the complete Kotlin output. No guessed
 or rule-only replacement lexicon will be shipped.
+
+
+## Android ONNX Runtime proof-of-concept result (2026-12-24)
+
+GitHub Actions run #291 (commit `1e62ef11600004b2bbcd7c3c3dc68feeb495d79e`) completed successfully:
+- The pinned 77.7 MB Kala checkpoint loaded through ONNX Runtime on an Android API 35 x86_64 emulator.
+- The instrumentation test executed one inference and passed its non-empty, finite, non-zero waveform assertions (1/1 tests passed).
+- The existing app unit tests passed.
+- The production APK assembled and passed static checks for the Android TTS service, ARM64 Sherpa/Piper native libraries, and service DEX.
+- The APK artifact uploaded successfully.
+
+This proves the direct ONNX Runtime proof-of-concept can execute the pinned graph on the CI Android emulator. It does **not** prove speech intelligibility, Nepali pronunciation quality, speaker gender, Sherpa compatibility, Galaxy A23 performance, TalkBack coexistence, or production integration. The APK from this run still contains the existing production voice path; Kala remains isolated in `:kala-poc`.
+
+### Next gate
+
+1. Generate reference phone sequences from the exact pinned upstream Python frontend for a benchmark set, including `चार`, `छ`, `आज`, `मान्छे`, `चीन`, `सञ्चार`, `वर्ष`, `विकास`, `विश्वास`, `विश्वविद्यालय`, `नेपाल`, and mixed numbers/punctuation.
+2. Resolve a legally redistributable lexicon strategy and include all required attribution/share-alike notices before packaging any frontend or lexicon data.
+3. Compare the Kotlin frontend's complete phone sequence and token IDs against those reference goldens. Keep production routing unchanged until parity passes.
+4. Separately test the model on a physical ARM64 Android device and validate audio quality and TalkBack coexistence before enabling a new system voice.
