@@ -33,7 +33,7 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.writer(stream, delimiter="\\t", lineterminator="\\n")
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
         writer.writerow(["text", "source", "phones"])
         for word in WORDS:
             result = phonemize_word(word, profile="real_nepali_v0.2")
