@@ -19,7 +19,11 @@ class KalaOrtRunner(modelPath: String) : AutoCloseable {
     private val session: OrtSession
 
     init {
-        val options = OrtSession.SessionOptions()
+        val options = OrtSession.SessionOptions().apply {
+            // Keep CPU usage predictable on software-emulated CI devices.
+            setIntraOpNumThreads(2)
+            setInterOpNumThreads(1)
+        }
         try {
             session = environment.createSession(modelPath, options)
         } finally {
