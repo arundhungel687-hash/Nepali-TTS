@@ -22,9 +22,9 @@ class NepaliG2pFrontendParityTest {
         val lexicon = lexiconStream!!.use { NepaliLexiconTsv.parse(it) }
         val rows = referenceStream!!.bufferedReader(Charsets.UTF_8).use { reader ->
             reader.readLines().drop(1).filter { it.isNotBlank() }.map { line ->
-                val columns = line.split('\t', limit = 3)
+                val columns = line.split(9.toChar(), limit = 3)
                 require(columns.size == 3) { "Malformed G2P reference row: $line" }
-                Triple(columns[0], columns[1], columns[2].split(Regex("\\s+")).filter { it.isNotEmpty() })
+                Triple(columns[0], columns[1], columns[2].trim().split(' ').filter { it.isNotEmpty() })
             }
         }
 
