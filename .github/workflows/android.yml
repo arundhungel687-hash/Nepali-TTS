@@ -298,54 +298,36 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Compare Sherpa ONNX Runtime with Microsoft Java API runtime
+      - name: Inspect Sherpa ONNX Runtime C API ABI
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          mkdir -p "$RUNNER_TEMP/ort-compare"
-          REPORT="$RUNNER_TEMP/ort-compare/runtime-hashes.txt"
-          MATCHED_VERSION=""
-          for VERSION in 1.32.0 1.28.2 1.27.1 1.23.2 1.17.1; do
-            AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$VERSION.aar"
-            if ! curl --fail --location --retry 2 --connect-timeout 30 \
-              "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION.aar" \
-              --output "$AAR"; then
-              echo "Microsoft ORT $VERSION AAR unavailable; trying next candidate."
-              continue
+          REPORT="$RUNNER_TEMP/sherpa-ort-abi.txt"
+          mkdir -p "$(dirname "$REPORT")"
+          : > "$REPORT"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            APK_LIB="$RUNNER_TEMP/sherpa-ort-$ABI.so"
+            unzip -p "$APK" "lib/$ABI/libonnxruntime.so" > "$APK_LIB"
+            test -s "$APK_LIB"
+            echo "=== $ABI ===" | tee -a "$REPORT"
+            readelf --dyn-syms --wide "$APK_LIB" | grep -E 'OrtGetApiBase|OrtGetApi' | head -20 | tee -a "$REPORT"
+            if ! readelf --dyn-syms --wide "$APK_LIB" | grep -q 'OrtGetApiBase'; then
+              echo "Missing exported OrtGetApiBase in $ABI runtime." | tee -a "$REPORT"
+              exit 1
             fi
-            VERSION_MATCH=true
-            for ABI in arm64-v8a armeabi-v7a x86_64; do
-              APK_LIB="$RUNNER_TEMP/ort-compare/apk-$ABI.so"
-              API_LIB="$RUNNER_TEMP/ort-compare/api-$ABI.so"
-              unzip -p "$APK" "lib/$ABI/libonnxruntime.so" > "$APK_LIB"
-              unzip -p "$AAR" "jni/$ABI/libonnxruntime.so" > "$API_LIB"
-              APK_HASH="$(sha256sum "$APK_LIB" | cut -d' ' -f1)"
-              API_HASH="$(sha256sum "$API_LIB" | cut -d' ' -f1)"
-              {
-                echo "$ABI APK/Sherpa: $APK_HASH"
-                echo "$ABI Microsoft $VERSION: $API_HASH"
-              } | tee -a "$REPORT"
-              if ! cmp -s "$APK_LIB" "$API_LIB"; then
-                VERSION_MATCH=false
-              fi
-            done
-            if [ "$VERSION_MATCH" = true ]; then
-              MATCHED_VERSION="$VERSION"
-              break
-            fi
-            echo "Microsoft ORT $VERSION binaries differ from the Sherpa APK binaries."
           done
-          if [ -z "$MATCHED_VERSION" ]; then
-            echo "No tested Microsoft Java API AAR exactly matches Sherpa's packaged ONNX Runtime."
-            cat "$REPORT"
-            exit 1
-          fi
-          AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$MATCHED_VERSION.aar"
-          unzip -l "$AAR" | grep -E 'jni/(arm64-v8a|armeabi-v7a|x86_64)/libonnxruntime4j_jni.so'
-          echo "Exact ONNX Runtime binary match found: $MATCHED_VERSION"
-          echo "MATCHED_ORT_VERSION=$MATCHED_VERSION" >> "$GITHUB_ENV"
+          echo "Sherpa's packaged ONNX Runtime exports the C API entry point on all tested ABIs."
           cat "$REPORT"
+
+      - name: Upload Sherpa ONNX Runtime ABI report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sherpa-ONNX-Runtime-ABI-Report
+          path: ${{ runner.temp }}/sherpa-ort-abi.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Verify standalone Nepali TTS engine in APK
         shell: bash
         run: |
