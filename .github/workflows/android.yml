@@ -228,7 +228,25 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle --no-daemon --stacktrace :kala-poc:connectedDebugAndroidTest
+          script: |
+            set -euo pipefail
+            # Gradle's connected-test installer routes the instrumentation APK
+            # through ddmlib's split-package path on this runner and fails before
+            # executing tests. Install the single test APK directly with adb,
+            # then invoke the instrumentation runner discovered from PackageManager.
+            gradle --no-daemon --stacktrace :kala-poc:assembleDebugAndroidTest
+            TEST_APK="kala-poc/build/outputs/apk/androidTest/debug/kala-poc-debug-androidTest.apk"
+            test -s "$TEST_APK"
+            adb install -r "$TEST_APK"
+            INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | grep 'com.nepalitts.kalapoc' | head -n 1 || true)"
+            echo "$INSTRUMENTATION"
+            RUNNER_COMPONENT="$(printf '%s\n' "$INSTRUMENTATION" | sed -n 's/^instrumentation:\([^ ]*\).*/\1/p')"
+            if [ -z "$RUNNER_COMPONENT" ]; then
+              echo "Android instrumentation runner was not registered after installing the test APK."
+              adb shell pm list instrumentation
+              exit 1
+            fi
+            adb shell am instrument -w -r "$RUNNER_COMPONENT"
 
       # Produce listenable host-side WAVs using the exact same pinned frontend,
       # checkpoint token map, model, and speaker IDs as the Android smoke test.
