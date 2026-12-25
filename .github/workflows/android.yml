@@ -306,7 +306,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ort-compare"
           REPORT="$RUNNER_TEMP/ort-compare/runtime-hashes.txt"
           MATCHED_VERSION=""
-          for VERSION in 1.28.2 1.27.1 1.23.2 1.17.1; do
+          for VERSION in 1.32.0 1.28.2 1.27.1 1.23.2 1.17.1; do
             AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$VERSION.aar"
             if ! curl --fail --location --retry 2 --connect-timeout 30 \
               "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION.aar" \
