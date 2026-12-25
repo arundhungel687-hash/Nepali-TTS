@@ -23,15 +23,10 @@ class KalaTokenEncoderTest {
     }
 
     @Test fun loadsRealCheckpointVocabularyAndEncodesKnownNepaliWord() {
-        // These IDs are from the pinned Kala config used by the CI G2P fixture.
-        val config = """
-            {
-              "num_symbols": 173,
-              "phoneme_id_map": {
-                "^": [1], "$": [2], "ch": [98], "aa": [10], "r": [61]
-              }
-            }
-        """.trimIndent()
+        // Load the actual pinned checkpoint config copied into test resources by CI.
+        val stream = javaClass.classLoader?.getResourceAsStream("kala-config.json")
+            ?: error("CI must provide the pinned Kala config fixture")
+        val config = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
         val ids = KalaTokenEncoder.encode(
             listOf("ch", "aa", "r"),
