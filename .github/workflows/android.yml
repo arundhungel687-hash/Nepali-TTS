@@ -228,25 +228,19 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: |
-            set -euo pipefail
-            # Gradle's connected-test installer routes the instrumentation APK
-            # through ddmlib's split-package path on this runner and fails before
-            # executing tests. Install the single test APK directly with adb,
-            # then invoke the instrumentation runner discovered from PackageManager.
-            gradle --no-daemon --stacktrace :kala-poc:assembleDebugAndroidTest
-            TEST_APK="kala-poc/build/outputs/apk/androidTest/debug/kala-poc-debug-androidTest.apk"
-            test -s "$TEST_APK"
-            adb install -r "$TEST_APK"
-            INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | grep 'com.nepalitts.kalapoc' | head -n 1 || true)"
-            echo "$INSTRUMENTATION"
-            RUNNER_COMPONENT="$(printf '%s\n' "$INSTRUMENTATION" | sed -n 's/^instrumentation:\([^ ]*\).*/\1/p')"
-            if [ -z "$RUNNER_COMPONENT" ]; then
-              echo "Android instrumentation runner was not registered after installing the test APK."
-              adb shell pm list instrumentation
-              exit 1
-            fi
-            adb shell am instrument -w -r "$RUNNER_COMPONENT"
+          # Keep shell variables and dependent commands in one bash process.
+          script: >-
+            bash -euo pipefail -c 'gradle --no-daemon --stacktrace :kala-poc:assembleDebugAndroidTest;
+            find kala-poc/build/outputs -type f -name "*.apk" -print;
+            TEST_APK="$(find kala-poc/build/outputs -type f -name "*androidTest*.apk" -print -quit)";
+            if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then echo "Android test APK was not found after assembleDebugAndroidTest."; find kala-poc/build/outputs -type f -print; exit 1; fi;
+            echo "Installing $TEST_APK";
+            adb install -r "$TEST_APK";
+            INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d "\\r" | grep "com.nepalitts.kalapoc" | head -n 1 || true)";
+            echo "$INSTRUMENTATION";
+            RUNNER_COMPONENT="$(printf "%s\\n" "$INSTRUMENTATION" | cut -d " " -f1 | cut -d ":" -f2)";
+            if [ -z "$INSTRUMENTATION" ] || [ -z "$RUNNER_COMPONENT" ]; then echo "Android instrumentation runner was not registered after installing the test APK."; adb shell pm list instrumentation; exit 1; fi;
+            adb shell am instrument -w -r "$RUNNER_COMPONENT"'
 
       # Produce listenable host-side WAVs using the exact same pinned frontend,
       # checkpoint token map, model, and speaker IDs as the Android smoke test.
@@ -312,7 +306,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ort-compare"
           REPORT="$RUNNER_TEMP/ort-compare/runtime-hashes.txt"
           MATCHED_VERSION=""
-          for VERSION in 1.27.1 1.23.2 1.17.1; do
+          for VERSION in 1.28.2 1.27.1 1.23.2 1.17.1; do
             AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$VERSION.aar"
             if ! curl --fail --location --retry 2 --connect-timeout 30 \
               "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION.aar" \
