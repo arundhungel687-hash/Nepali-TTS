@@ -43,7 +43,7 @@ def main() -> None:
     payload={"text":args.word,"source":result.source,"phones":phones,
              "token_ids":token_ids,"speaker_id":args.speaker_id,
              "num_symbols":num_symbols}
-    args.output.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    args.output.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(payload,ensure_ascii=False))
 
 if __name__=="__main__":
