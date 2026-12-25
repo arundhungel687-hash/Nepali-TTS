@@ -214,7 +214,9 @@ jobs:
           # otherwise exits immediately unless QEMU TCG is explicitly allowed.
           ANDROID_I_WANT_MY_TCG: 'yes'
         with:
-          api-level: 35
+          # API 30's lighter x86_64 image is more reliable under software emulation
+          # on GitHub Linux runners without KVM; ONNX Runtime POC minSdk is 24.
+          api-level: 30
           arch: x86_64
           profile: pixel_2
           disable-animations: true
