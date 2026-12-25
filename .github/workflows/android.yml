@@ -285,24 +285,48 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          AAR="$RUNNER_TEMP/onnxruntime-android-1.17.1.aar"
-          curl --fail --location --retry 3 --connect-timeout 30 \
-            "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.17.1/onnxruntime-android-1.17.1.aar" \
-            --output "$AAR"
           mkdir -p "$RUNNER_TEMP/ort-compare"
           REPORT="$RUNNER_TEMP/ort-compare/runtime-hashes.txt"
-          : > "$REPORT"
-          for ABI in arm64-v8a armeabi-v7a x86_64; do
-            APK_LIB="$RUNNER_TEMP/ort-compare/apk-$ABI.so"
-            API_LIB="$RUNNER_TEMP/ort-compare/api-$ABI.so"
-            unzip -p "$APK" "lib/$ABI/libonnxruntime.so" > "$APK_LIB"
-            unzip -p "$AAR" "jni/$ABI/libonnxruntime.so" > "$API_LIB"
-            echo "$ABI APK/Sherpa: $(sha256sum "$APK_LIB" | cut -d' ' -f1)" | tee -a "$REPORT"
-            echo "$ABI Microsoft 1.17.1: $(sha256sum "$API_LIB" | cut -d' ' -f1)" | tee -a "$REPORT"
-            cmp "$APK_LIB" "$API_LIB"
+          MATCHED_VERSION=""
+          for VERSION in 1.27.1 1.23.2 1.17.1; do
+            AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$VERSION.aar"
+            if ! curl --fail --location --retry 2 --connect-timeout 30 \
+              "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$VERSION/onnxruntime-android-$VERSION.aar" \
+              --output "$AAR"; then
+              echo "Microsoft ORT $VERSION AAR unavailable; trying next candidate."
+              continue
+            fi
+            VERSION_MATCH=true
+            for ABI in arm64-v8a armeabi-v7a x86_64; do
+              APK_LIB="$RUNNER_TEMP/ort-compare/apk-$ABI.so"
+              API_LIB="$RUNNER_TEMP/ort-compare/api-$ABI.so"
+              unzip -p "$APK" "lib/$ABI/libonnxruntime.so" > "$APK_LIB"
+              unzip -p "$AAR" "jni/$ABI/libonnxruntime.so" > "$API_LIB"
+              APK_HASH="$(sha256sum "$APK_LIB" | cut -d' ' -f1)"
+              API_HASH="$(sha256sum "$API_LIB" | cut -d' ' -f1)"
+              {
+                echo "$ABI APK/Sherpa: $APK_HASH"
+                echo "$ABI Microsoft $VERSION: $API_HASH"
+              } | tee -a "$REPORT"
+              if ! cmp -s "$APK_LIB" "$API_LIB"; then
+                VERSION_MATCH=false
+              fi
+            done
+            if [ "$VERSION_MATCH" = true ]; then
+              MATCHED_VERSION="$VERSION"
+              break
+            fi
+            echo "Microsoft ORT $VERSION binaries differ from the Sherpa APK binaries."
           done
+          if [ -z "$MATCHED_VERSION" ]; then
+            echo "No tested Microsoft Java API AAR exactly matches Sherpa's packaged ONNX Runtime."
+            cat "$REPORT"
+            exit 1
+          fi
+          AAR="$RUNNER_TEMP/ort-compare/onnxruntime-android-$MATCHED_VERSION.aar"
           unzip -l "$AAR" | grep -E 'jni/(arm64-v8a|armeabi-v7a|x86_64)/libonnxruntime4j_jni.so'
-          echo "All packaged Sherpa ONNX Runtime libraries exactly match Microsoft ONNX Runtime 1.17.1."
+          echo "Exact ONNX Runtime binary match found: $MATCHED_VERSION"
+          echo "MATCHED_ORT_VERSION=$MATCHED_VERSION" >> "$GITHUB_ENV"
           cat "$REPORT"
       - name: Verify standalone Nepali TTS engine in APK
         shell: bash
