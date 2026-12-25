@@ -193,6 +193,19 @@ jobs:
             --output "$MODEL"
           echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
 
+      - name: Generate real Nepali token IDs for Kala Android smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          FRONTEND_ROOT="$RUNNER_TEMP/nepa-newa-text-frontend-b7395f282b74ee50ef24a93fa6a87778cf8f6226"
+          python3 training/scripts/generate_kala_smoke_input.py \
+            --frontend-root "$FRONTEND_ROOT" \
+            --config "$RUNNER_TEMP/kala/config.json" \
+            --output kala-poc/src/androidTest/assets/kala-smoke-input.json \
+            --word "चार" --speaker-id 2
+          test -s kala-poc/src/androidTest/assets/kala-smoke-input.json
+          echo "Generated test-only Kala IDs from pinned Python G2P and the real checkpoint token map."
+
       - name: Run Kala ONNX inference on Android emulator
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
