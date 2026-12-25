@@ -1,0 +1,225 @@
+package com.nepalitts.app
+
+import android.content.Context
+import android.os.StatFs
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Downloads the pinned Kala checkpoint into app-private storage.
+ *
+ * This class only installs and authenticates model data. It does not expose
+ * Kala as an Android voice; runtime/API compatibility and service integration
+ * must pass their own tests first.
+ */
+internal object KalaModelInstaller {
+    const val MODEL_ID = "kala-v0.2"
+    const val SAMPLE_RATE = 22050
+    const val MODEL_BYTES = 77746361L
+    const val MODEL_SHA256 = "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd"
+
+    private const val REVISION = "90a66e818fbb4e19a8ba9b191da422a70e46a296"
+    private const val MODEL_FILE = "real_nepali_v02_kala.fp32.onnx"
+    private const val CONFIG_FILE = "config.json"
+    private const val MARKER_FILE = ".verified_model_sha256"
+    private const val MODEL_URL =
+        "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$MODEL_FILE"
+    private const val CONFIG_URL =
+        "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$CONFIG_FILE"
+
+    fun modelDirectory(context: Context): File =
+        File(context.filesDir, "voices/$MODEL_ID")
+
+    fun isInstalled(context: Context): Boolean {
+        val directory = modelDirectory(context)
+        val model = File(directory, MODEL_FILE)
+        val config = File(directory, CONFIG_FILE)
+        val marker = File(directory, MARKER_FILE)
+        return runCatching {
+            model.isFile &&
+                model.length() == MODEL_BYTES &&
+                config.isFile &&
+                marker.isFile &&
+                marker.readText().trim() == MODEL_SHA256 &&
+                sha256(model) == MODEL_SHA256 &&
+                validateConfigText(config.readText())
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Synchronous like the existing model installer; call from a worker thread.
+     * A fully verified existing install is left untouched.
+     */
+    fun install(context: Context, progress: (String) -> Unit) {
+        if (isInstalled(context)) {
+            progress("Kala आवाज पहिले नै सुरक्षित रूपमा स्थापना भएको छ")
+            return
+        }
+
+        val requiredBytes = MODEL_BYTES * 2L + 32L * 1024L * 1024L
+        val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
+        check(availableBytes >= requiredBytes) {
+            "Kala आवाज स्थापना गर्न कम्तीमा " +
+                (requiredBytes / (1024L * 1024L)) + " MB खाली ठाउँ चाहिन्छ"
+        }
+
+        val voices = File(context.filesDir, "voices")
+        check(voices.isDirectory || voices.mkdirs()) {
+            "फोनको भण्डारणमा voices folder बनाउन सकिएन"
+        }
+
+        val staging = File(voices, ".$MODEL_ID-installing")
+        val target = modelDirectory(context)
+        val backup = File(voices, ".$MODEL_ID-backup")
+        deleteRecursively(staging)
+        deleteRecursively(backup)
+        check(staging.mkdirs()) { "Kala को अस्थायी folder बनाउन सकिएन" }
+
+        try {
+            progress("Kala को नेपाली आवाज मोडेल डाउनलोड हुँदैछ")
+            val model = File(staging, MODEL_FILE)
+            download(MODEL_URL, model) { received, total ->
+                val percent = if (total > 0L) (received * 100L / total).toInt() else -1
+                progress(if (percent >= 0) "Kala मोडेल डाउनलोड: $percent%" else "Kala मोडेल डाउनलोड हुँदैछ")
+            }
+
+            progress("Kala मोडेलको सुरक्षा जाँच हुँदैछ")
+            check(model.length() == MODEL_BYTES) {
+                "Kala मोडेलको आकार मिलेन: ${model.length()} bytes"
+            }
+            check(sha256(model) == MODEL_SHA256) {
+                "Kala मोडेलको SHA-256 मिलेन; फाइल सुरक्षित छैन"
+            }
+
+            progress("Kala को नेपाली token तालिका डाउनलोड हुँदैछ")
+            val config = File(staging, CONFIG_FILE)
+            download(CONFIG_URL, config) { _, _ -> }
+            check(validateConfigText(config.readText())) {
+                "Kala को config.json अपेक्षित checkpoint सँग मेल खाएन"
+            }
+
+            File(staging, MARKER_FILE).writeText(MODEL_SHA256)
+            check(isVerifiedDirectory(staging)) {
+                "Kala स्थापना अन्तिम सुरक्षा जाँचमा सफल भएन"
+            }
+
+            // Replace atomically where possible, retaining rollback if rename fails.
+            if (target.exists()) {
+                check(target.renameTo(backup)) {
+                    "पुरानो अपूरो Kala folder सुरक्षित रूपमा सार्न सकिएन"
+                }
+            }
+            if (!staging.renameTo(target)) {
+                if (backup.exists()) backup.renameTo(target)
+                error("नयाँ Kala मोडेल स्थापना गर्न सकिएन")
+            }
+            deleteRecursively(backup)
+            progress("Kala मोडेल सुरक्षित रूपमा स्थापना भयो")
+        } catch (error: Throwable) {
+            deleteRecursively(staging)
+            if (!target.exists() && backup.exists()) backup.renameTo(target)
+            throw error
+        }
+    }
+
+    internal fun validateConfigText(json: String): Boolean {
+        return runCatching {
+            val config = JSONObject(json)
+            require(config.getJSONObject("audio").getInt("sample_rate") == SAMPLE_RATE)
+            require(config.getInt("num_symbols") == 173)
+            require(config.getInt("num_speakers") == 6)
+            val vocabulary = KalaTokenEncoder.vocabularyFromConfig(json)
+            val knownWord = KalaTokenEncoder.encode(
+                listOf("ch", "aa", "r"),
+                vocabulary.phonemeIdMap,
+                vocabulary.numSymbols
+            )
+            require(knownWord == listOf(1L, 98L, 10L, 61L, 2L))
+            val speakers = config.getJSONObject("speaker_id_map")
+            require(speakers.getInt("barsha") == 1)
+            require(speakers.getInt("kala") == 2)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun isVerifiedDirectory(directory: File): Boolean {
+        val model = File(directory, MODEL_FILE)
+        val config = File(directory, CONFIG_FILE)
+        val marker = File(directory, MARKER_FILE)
+        return model.isFile &&
+            model.length() == MODEL_BYTES &&
+            config.isFile &&
+            marker.isFile &&
+            marker.readText().trim() == MODEL_SHA256 &&
+            validateConfigText(config.readText())
+    }
+
+    private fun download(
+        address: String,
+        destination: File,
+        progress: (received: Long, total: Long) -> Unit
+    ) {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 30000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) {
+                "डाउनलोड सर्भरले HTTP ${connection.responseCode} त्रुटि दियो"
+            }
+            val total = connection.contentLengthLong
+            BufferedInputStream(connection.inputStream).use { input ->
+                BufferedOutputStream(FileOutputStream(destination)).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var received = 0L
+                    var lastReport = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        received += count.toLong()
+                        if (received - lastReport >= 1024L * 1024L) {
+                            progress(received, total)
+                            lastReport = received
+                        }
+                    }
+                    output.flush()
+                    progress(received, total)
+                }
+            }
+            FileOutputStream(destination, true).use { it.fd.sync() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
+    private fun deleteRecursively(file: File) {
+        if (file.isDirectory) file.listFiles()?.forEach { deleteRecursively(it) }
+        if (file.exists()) file.delete()
+    }
+}
