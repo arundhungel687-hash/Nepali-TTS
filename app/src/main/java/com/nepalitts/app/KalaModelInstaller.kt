@@ -2,7 +2,7 @@ package com.nepalitts.app
 
 import android.content.Context
 import android.os.StatFs
-import org.json.JSONObject
+import com.google.gson.JsonParser
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -131,10 +131,10 @@ internal object KalaModelInstaller {
 
     internal fun validateConfigText(json: String): Boolean {
         return runCatching {
-            val config = JSONObject(json)
-            require(config.getJSONObject("audio").getInt("sample_rate") == SAMPLE_RATE)
-            require(config.getInt("num_symbols") == 173)
-            require(config.getInt("num_speakers") == 6)
+            val config = JsonParser.parseString(json).asJsonObject
+            require(config.getAsJsonObject("audio").get("sample_rate").asInt == SAMPLE_RATE)
+            require(config.get("num_symbols").asInt == 173)
+            require(config.get("num_speakers").asInt == 6)
             val vocabulary = KalaTokenEncoder.vocabularyFromConfig(json)
             val knownWord = KalaTokenEncoder.encode(
                 listOf("ch", "aa", "r"),
@@ -142,9 +142,9 @@ internal object KalaModelInstaller {
                 vocabulary.numSymbols
             )
             require(knownWord == listOf(1L, 98L, 10L, 61L, 2L))
-            val speakers = config.getJSONObject("speaker_id_map")
-            require(speakers.getInt("barsha") == 1)
-            require(speakers.getInt("kala") == 2)
+            val speakers = config.getAsJsonObject("speaker_id_map")
+            require(speakers.get("barsha").asInt == 1)
+            require(speakers.get("kala").asInt == 2)
             true
         }.getOrDefault(false)
     }
