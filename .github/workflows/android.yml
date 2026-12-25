@@ -77,6 +77,8 @@ jobs:
           curl --fail --location --retry 3 \
             "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/config.json" \
             --output "$RUNNER_TEMP/kala/config.json"
+          mkdir -p app/src/test/resources
+          cp "$RUNNER_TEMP/kala/config.json" app/src/test/resources/kala-config.json
           python3 training/scripts/generate_piper_tokens.py \
             "$RUNNER_TEMP/kala/config.json" "$RUNNER_TEMP/kala/tokens.txt" \
             --expect-entries 106 --expect-num-symbols 173 --expect-max-id 105
