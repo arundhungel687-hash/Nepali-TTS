@@ -1,16 +1,59 @@
 package com.nepalitts.app
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
- * Exact token-ID adapter for the isolated Kala ONNX proof of concept.
+ * Exact token-ID adapter for the pinned Kala ONNX checkpoint.
  *
- * The pinned training preprocessor maps each whole phone string through
+ * The training preprocessor maps each whole phone string through
  * config.json's phoneme_id_map, drops "." and "|", and adds "^" / "$".
  * This deliberately does not use Sherpa's codepoint tokenization.
  */
 internal object KalaTokenEncoder {
+    data class Vocabulary(
+        val phonemeIdMap: Map<String, List<Int>>,
+        val numSymbols: Int
+    )
+
     private const val BOS = "^"
     private const val EOS = "$"
     private val ignoredFrontendMarkers = setOf(".", "|")
+
+    /** Parse and validate the checkpoint's own config.json without guessing IDs. */
+    fun vocabularyFromConfig(json: String): Vocabulary {
+        val config = JSONObject(json)
+        val numSymbols = config.getInt("num_symbols")
+        require(numSymbols > 0) { "Checkpoint num_symbols must be positive" }
+
+        val source = config.getJSONObject("phoneme_id_map")
+        val map = LinkedHashMap<String, List<Int>>(source.length())
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val token = keys.next()
+            val raw = source.get(token)
+            require(raw is JSONArray) {
+                "Checkpoint token '$token' must map to an array of IDs"
+            }
+            val ids = List(raw.length()) { index ->
+                val value = raw.get(index)
+                require(value is Number) {
+                    "Checkpoint token '$token' contains a non-numeric ID"
+                }
+                val numeric = value.toDouble()
+                require(numeric.isFinite() && numeric % 1.0 == 0.0) {
+                    "Checkpoint token '$token' contains a non-integer ID"
+                }
+                numeric.toInt()
+            }
+            map[token] = ids
+        }
+
+        // Validate all boundary IDs now, before the voice is offered to Android.
+        singleId(BOS, map, numSymbols)
+        singleId(EOS, map, numSymbols)
+        return Vocabulary(map, numSymbols)
+    }
 
     fun encode(
         phones: List<String>,

@@ -19,8 +19,34 @@ class KalaTokenEncoderTest {
             map,
             numSymbols = 173
         )
-
         assertEquals(listOf(1L, 17L, 28L, 91L, 2L), ids)
+    }
+
+    @Test fun loadsRealCheckpointVocabularyAndEncodesKnownNepaliWord() {
+        // These IDs are from the pinned Kala config used by the CI G2P fixture.
+        val config = """
+            {
+              "num_symbols": 173,
+              "phoneme_id_map": {
+                "^": [1], "$": [2], "ch": [98], "aa": [10], "r": [61]
+              }
+            }
+        """.trimIndent()
+        val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
+        val ids = KalaTokenEncoder.encode(
+            listOf("ch", "aa", "r"),
+            vocabulary.phonemeIdMap,
+            vocabulary.numSymbols
+        )
+        assertEquals(listOf(1L, 98L, 10L, 61L, 2L), ids)
+    }
+
+    @Test fun rejectsMalformedCheckpointVocabulary() {
+        assertThrows(IllegalArgumentException::class.java) {
+            KalaTokenEncoder.vocabularyFromConfig(
+                """{"num_symbols":173,"phoneme_id_map":{"^":[1],"$":[173]}}"""
+            )
+        }
     }
 
     @Test fun rejectsUnknownPhoneInsteadOfSilentlyChangingPronunciation() {
