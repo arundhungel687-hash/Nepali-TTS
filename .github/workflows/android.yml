@@ -278,6 +278,30 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
+      - name: Compare Sherpa ONNX Runtime with Microsoft Java API runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAR="$RUNNER_TEMP/onnxruntime-android-1.17.1.aar"
+          curl --fail --location --retry 3 --connect-timeout 30 \
+            "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.17.1/onnxruntime-android-1.17.1.aar" \
+            --output "$AAR"
+          mkdir -p "$RUNNER_TEMP/ort-compare"
+          REPORT="$RUNNER_TEMP/ort-compare/runtime-hashes.txt"
+          : > "$REPORT"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            APK_LIB="$RUNNER_TEMP/ort-compare/apk-$ABI.so"
+            API_LIB="$RUNNER_TEMP/ort-compare/api-$ABI.so"
+            unzip -p "$APK" "lib/$ABI/libonnxruntime.so" > "$APK_LIB"
+            unzip -p "$AAR" "jni/$ABI/libonnxruntime.so" > "$API_LIB"
+            echo "$ABI APK/Sherpa: $(sha256sum "$APK_LIB" | cut -d' ' -f1)" | tee -a "$REPORT"
+            echo "$ABI Microsoft 1.17.1: $(sha256sum "$API_LIB" | cut -d' ' -f1)" | tee -a "$REPORT"
+            cmp "$APK_LIB" "$API_LIB"
+          done
+          unzip -l "$AAR" | grep -E 'jni/(arm64-v8a|armeabi-v7a|x86_64)/libonnxruntime4j_jni.so'
+          echo "All packaged Sherpa ONNX Runtime libraries exactly match Microsoft ONNX Runtime 1.17.1."
+          cat "$REPORT"
       - name: Verify standalone Nepali TTS engine in APK
         shell: bash
         run: |
