@@ -356,7 +356,15 @@ jobs:
           echo "Java API/archive entries:" | tee -a "$REPORT"
           echo "Official archive entries:" | tee -a "$REPORT"
           unzip -Z1 "$ZIP" | tee -a "$REPORT"
-          API_ENTRY="$(unzip -Z1 "$ZIP" | grep -E '(^|/)classes\\.jar          cat "$REPORT"
+          API_ENTRY="$(unzip -Z1 "$ZIP" | grep "classes.jar" | head -n 1 || true)"
+          if [ -n "$API_ENTRY" ]; then
+            unzip -p "$ZIP" "$API_ENTRY" > "$RUNNER_TEMP/official-ort-1.28.2-classes.jar"
+            echo "Java API classes:" | tee -a "$REPORT"
+            jar tf "$RUNNER_TEMP/official-ort-1.28.2-classes.jar" | grep "ai/onnxruntime/" | head -60 | tee -a "$REPORT" || true
+          fi
+          echo "JNI native libraries:" | tee -a "$REPORT"
+          unzip -Z1 "$ZIP" | grep "jni/" | grep ".so" | tee -a "$REPORT" || true
+          cat "$REPORT"
 
       - name: Upload official ONNX Runtime comparison report
         uses: actions/upload-artifact@v4
