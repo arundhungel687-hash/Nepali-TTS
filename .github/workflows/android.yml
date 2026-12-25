@@ -335,9 +335,9 @@ jobs:
           echo "Official package: ONNX Runtime 1.28.2" | tee -a "$REPORT"
           for ABI in arm64-v8a armeabi-v7a x86_64; do
             echo "=== $ABI ===" | tee -a "$REPORT"
-            ENTRY="$(unzip -Z1 "$ZIP" | grep -E "(^|/)$ABI/libonnxruntime\\.so$" | head -n 1 || true)"
+            ENTRY="$(unzip -Z1 "$ZIP" | grep "$ABI/libonnxruntime.so" | head -n 1 || true)"
             if [ -z "$ENTRY" ]; then
-              echo "No standalone $ABI/libonnxruntime.so entry found in official archive." | tee -a "$REPORT"
+              echo "No standalone runtime library found for $ABI." | tee -a "$REPORT"
               continue
             fi
             unzip -p "$ZIP" "$ENTRY" > "$RUNNER_TEMP/official-$ABI.so"
@@ -350,60 +350,11 @@ jobs:
             if [ "$OFFICIAL_HASH" = "$SHERPA_HASH" ]; then
               echo "Native library: EXACT MATCH" | tee -a "$REPORT"
             else
-              echo "Native library: DIFFERENT BUILD (do not combine without ABI/API validation)" | tee -a "$REPORT"
+              echo "Native library: DIFFERENT BUILD; further API validation required." | tee -a "$REPORT"
             fi
           done
           echo "Java API/archive entries:" | tee -a "$REPORT"
-          unzip -Z1 "$ZIP" | grep -Ei '(^|/)(classes\\.jar|.*onnxruntime.*\\.aar|.*OrtEnvironment.*)        uses: actions/upload-artifact@v4
-        with:
-          name: Sherpa-ONNX-Runtime-ABI-Report
-          path: ${{ runner.temp }}/sherpa-ort-abi.txt
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Verify standalone Nepali TTS engine in APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          test -s "$APK"
-          test -x "$AAPT"
-
-          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > manifest-tree.txt
-          grep -q 'com.nepalitts.app.NepaliTtsService' manifest-tree.txt
-          grep -q 'android.speech.tts' manifest-tree.txt
-          grep -q 'android.permission.BIND_TEXT_SERVICE' manifest-tree.txt
-
-          unzip -Z1 "$APK" > apk-files.txt
-          grep -qx 'lib/arm64-v8a/libsherpa-onnx-jni.so' apk-files.txt
-          grep -qx 'lib/arm64-v8a/libpiper-phonemize-jni.so' apk-files.txt
-
-          DEX_FOUND=false
-          while IFS= read -r DEX; do
-            if unzip -p "$APK" "$DEX" | strings | grep -q 'Lcom/nepalitts/app/NepaliTtsService;'; then
-              DEX_FOUND=true
-              break
-            fi
-          done < <(grep -E '^classes([0-9]+)?\.dex$' apk-files.txt)
-          test "$DEX_FOUND" = true
-
-          if grep -Eiq '(^|/)(ne_NP-(chitwan|google)-medium\.onnx|tokens\.txt)$' apk-files.txt; then
-            echo "Voice model files must be installed into app-private storage, not bundled in the APK."
-            exit 1
-          fi
-
-          echo "Verified: registered Android TTS service, metadata, ARM64 Sherpa/Piper runtime, and service DEX."
-          echo "Verified: large Nepali voice models are not bundled in the APK."
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nepali-TTS-APK-${{ github.ref_name }}
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
- | head -40 | tee -a "$REPORT" || true
+          unzip -Z1 "$ZIP" | grep -Ei 'classes.jar|onnxruntime.*aar|OrtEnvironment' | head -40 | tee -a "$REPORT" || true
           cat "$REPORT"
 
       - name: Upload official ONNX Runtime comparison report
