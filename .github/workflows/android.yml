@@ -220,6 +220,34 @@ jobs:
           disable-animations: true
           script: gradle --no-daemon --stacktrace :kala-poc:connectedDebugAndroidTest
 
+      # Produce listenable host-side WAVs using the exact same pinned frontend,
+      # checkpoint token map, model, and speaker IDs as the Android smoke test.
+      # These samples are for human listening; waveform checks alone do not
+      # establish pronunciation quality or speaker gender.
+      - name: Generate listenable Kala samples from real Nepali G2P
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check numpy==1.26.4 onnxruntime==1.20.1
+          python3 training/scripts/generate_kala_audio_samples.py \
+            --model "$RUNNER_TEMP/kala/kala.onnx" \
+            --config "$RUNNER_TEMP/kala/config.json" \
+            --frontend-root "$RUNNER_TEMP/nepa-newa-text-frontend-b7395f282b74ee50ef24a93fa6a87778cf8f6226" \
+            --output-dir "$RUNNER_TEMP/kala/audio-samples" \
+            --word "चार" --speaker-ids 1 2
+          test -s "$RUNNER_TEMP/kala/audio-samples/char-speaker-1.wav"
+          test -s "$RUNNER_TEMP/kala/audio-samples/char-speaker-2.wav"
+
+      - name: Upload Kala listening samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kala-Real-Nepali-Listening-Samples
+          path: |
+            ${{ runner.temp }}/kala/audio-samples/*.wav
+            ${{ runner.temp }}/kala/audio-samples/audio-report.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
