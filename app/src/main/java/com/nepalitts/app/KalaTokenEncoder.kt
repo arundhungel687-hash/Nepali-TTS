@@ -1,7 +1,6 @@
 package com.nepalitts.app
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.google.gson.JsonParser
 
 /**
  * Exact token-ID adapter for the pinned Kala ONNX checkpoint.
@@ -22,25 +21,21 @@ internal object KalaTokenEncoder {
 
     /** Parse and validate the checkpoint's own config.json without guessing IDs. */
     fun vocabularyFromConfig(json: String): Vocabulary {
-        val config = JSONObject(json)
-        val numSymbols = config.getInt("num_symbols")
+        val config = JsonParser.parseString(json).asJsonObject
+        val numSymbols = config.get("num_symbols").asInt
         require(numSymbols > 0) { "Checkpoint num_symbols must be positive" }
 
-        val source = config.getJSONObject("phoneme_id_map")
-        val map = LinkedHashMap<String, List<Int>>(source.length())
-        val keys = source.keys()
-        while (keys.hasNext()) {
-            val token = keys.next()
-            val raw = source.get(token)
-            require(raw is JSONArray) {
+        val source = config.getAsJsonObject("phoneme_id_map")
+        val map = LinkedHashMap<String, List<Int>>(source.entrySet().size)
+        for ((token, raw) in source.entrySet()) {
+            require(raw.isJsonArray) {
                 "Checkpoint token '$token' must map to an array of IDs"
             }
-            val ids = List(raw.length()) { index ->
-                val value = raw.get(index)
-                require(value is Number) {
+            val ids = raw.asJsonArray.map { value ->
+                require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
                     "Checkpoint token '$token' contains a non-numeric ID"
                 }
-                val numeric = value.toDouble()
+                val numeric = value.asDouble
                 require(numeric.isFinite() && numeric % 1.0 == 0.0) {
                     "Checkpoint token '$token' contains a non-integer ID"
                 }
