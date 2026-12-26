@@ -47,12 +47,13 @@ jobs:
       - name: Install ONNX inspection library
         run: python -m pip install --disable-pip-version-check onnx==1.17.0
 
-      - name: Inspect graph inputs, outputs and opsets
+      - name: Inspect graph inputs, outputs, opsets and operator distribution
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
+          from collections import Counter
           import onnx
           from onnx import TensorProto
 
@@ -77,6 +78,14 @@ jobs:
           initializer_names = {item.name for item in graph.initializer}
           inputs = [describe(item) for item in graph.input]
           outputs = [describe(item) for item in graph.output]
+          op_counts = dict(sorted(Counter(node.op_type for node in graph.node).items()))
+          initializer_dtype_counts = dict(sorted(Counter(
+              TensorProto.DataType.Name(item.data_type) for item in graph.initializer
+          ).items()))
+          quantization_related_ops = {
+              name: count for name, count in op_counts.items()
+              if "Quantize" in name or "Integer" in name or name in {"QLinearConv", "QLinearMatMul"}
+          }
           report = {
               "model": path,
               "ir_version": model.ir_version,
@@ -84,7 +93,11 @@ jobs:
               "graph_name": graph.name,
               "inputs": inputs,
               "outputs": outputs,
+              "node_count": len(graph.node),
+              "node_op_counts": op_counts,
+              "quantization_related_op_counts": quantization_related_ops,
               "initializer_count": len(graph.initializer),
+              "initializer_dtype_counts": initializer_dtype_counts,
               "initializer_names": sorted(initializer_names),
               "graph_input_count": len(inputs),
               "graph_output_count": len(outputs),
@@ -97,17 +110,20 @@ jobs:
               json.dump(report, f, ensure_ascii=False, indent=2)
           print(json.dumps(report, ensure_ascii=False, indent=2))
           with open("audit/summary.md", "w", encoding="utf-8") as f:
-              f.write("# Kala ONNX graph inspection\n\n")
-              f.write(f"- IR version: {model.ir_version}\n")
-              f.write(f"- Opsets: {report['opsets']}\n")
-              f.write(f"- Inputs: {len(inputs)}\n")
+              f.write("# Kala ONNX graph inspection\\n\\n")
+              f.write(f"- IR version: {model.ir_version}\\n")
+              f.write(f"- Opsets: {report['opsets']}\\n")
+              f.write(f"- Inputs: {len(inputs)}\\n")
               for item in inputs:
-                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\n")
-              f.write(f"- Outputs: {len(outputs)}\n")
+                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\\n")
+              f.write(f"- Outputs: {len(outputs)}\\n")
               for item in outputs:
-                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\n")
-              f.write(f"- Initializers: {len(graph.initializer)}\n")
-              f.write(f"- External tensor initializers: {report['external_tensor_initializers']}\n")
+                  f.write(f"  - `{item['name']}`: {item['dtype']} {item['shape']}\\n")
+              f.write(f"- Nodes: {report['node_count']}\\n")
+              f.write(f"- Operator distribution: `{json.dumps(op_counts, sort_keys=True)}`\\n")
+              f.write(f"- Quantization-related operators: `{json.dumps(quantization_related_ops, sort_keys=True)}`\\n")
+              f.write(f"- Initializers: {len(graph.initializer)} ({initializer_dtype_counts})\\n")
+              f.write(f"- External tensor initializers: {report['external_tensor_initializers']}\\n")
           PY
           cat audit/summary.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -133,6 +149,7 @@ jobs:
             --config audit/config.json \
             --frontend "$RUNNER_TEMP/nepa-newa-text-frontend" \
             --output-dir audit/quantization
+
       - name: Upload Kala quantization experiment
         uses: actions/upload-artifact@v4
         with:
