@@ -259,7 +259,6 @@ jobs:
 
       - name: Run Kala ONNX inference on Android emulator
         timeout-minutes: 25
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # GitHub-hosted Linux runners disable KVM acceleration. The emulator
