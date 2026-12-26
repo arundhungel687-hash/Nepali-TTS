@@ -162,8 +162,7 @@ class NepaliTtsService : TextToSpeechService() {
                 NepaliTtsEngine.VOICE_GOOGLE -> NepaliTtsEngine.googleSpeakerId.coerceIn(0, 17)
                 else -> 0
             }
-            // All models use the same offline Piper Nepali phonemizer. Seto Bagh's
-            // token vocabulary requires symbol strings; Chitwan/Google accept codepoints.
+            // The supported models use the offline Piper Nepali phonemizer.
             val phonemes = NepaliTtsEngine.phonemes(tts, text)
             if (cancelled.get()) return
 
