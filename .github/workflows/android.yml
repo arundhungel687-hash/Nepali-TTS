@@ -268,6 +268,7 @@ jobs:
           # API 30's lighter x86_64 image is more reliable under software emulation
           # on GitHub Linux runners without KVM; ONNX Runtime POC minSdk is 24.
           api-level: 30
+          emulator-boot-timeout: 1200
           arch: x86_64
           profile: pixel_2
           disable-animations: true

@@ -11,21 +11,25 @@ if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
   exit 1
 fi
 
-echo "Waiting for Android package manager to become ready"
-PACKAGE_READY=false
-for attempt in $(seq 1 30); do
-  if adb shell cmd package list packages >/dev/null 2>&1; then
-    PACKAGE_READY=true
+echo "Waiting for Android package and activity services to become ready"
+SERVICES_READY=false
+for attempt in $(seq 1 150); do
+  PACKAGE_STATUS="$(adb shell service check package 2>/dev/null || true)"
+  ACTIVITY_STATUS="$(adb shell service check activity 2>/dev/null || true)"
+  if [[ "$PACKAGE_STATUS" == *found* && "$ACTIVITY_STATUS" == *found* ]]; then
+    SERVICES_READY=true
     break
   fi
-  echo "Package manager not ready (attempt $attempt/30)"
-  sleep 5
+  echo "Android services not ready (attempt $attempt/150): package=$PACKAGE_STATUS activity=$ACTIVITY_STATUS"
+  sleep 2
 done
-if [ "$PACKAGE_READY" != true ]; then
-  echo "Android package manager did not become ready."
-  adb logcat -d -t 300
+if [ "$SERVICES_READY" != true ]; then
+  echo "Android package/activity services did not become ready within 5 minutes."
+  adb get-state || true
+  adb logcat -d -t 500 || true
   exit 1
 fi
+adb shell cmd package list packages >/dev/null
 
 echo "Installing $TEST_APK"
 INSTALLED=false
