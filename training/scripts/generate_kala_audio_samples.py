@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate listenable WAV samples from the pinned Kala ONNX model and real Nepali G2P."""
+"""Generate listenable multi-word WAV samples from the pinned Kala ONNX model and real Nepali G2P."""
 from __future__ import annotations
 
 import argparse
@@ -76,12 +76,17 @@ def main() -> None:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--frontend-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--word", default="चार")
+    words = parser.add_mutually_exclusive_group()
+    words.add_argument("--word", help="One word (backward-compatible single-word mode)")
+    words.add_argument("--words", nargs="+", help="Words to join with short pauses for listening")
     parser.add_argument("--speaker-ids", type=int, nargs="+", default=[1, 2])
     args = parser.parse_args()
 
+    selected_words = args.words or ([args.word] if args.word else ["चार"])
+    if not selected_words or any(not word.strip() for word in selected_words):
+        raise ValueError("At least one non-empty Nepali word is required")
+
     config = json.loads(args.config.read_text(encoding="utf-8"))
-    phones, token_ids, source = encode_tokens(args.word, args.frontend_root, config)
     sample_rate = int(config.get("audio", {}).get("sample_rate", 22050))
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
@@ -90,28 +95,53 @@ def main() -> None:
         str(args.model), sess_options=options, providers=["CPUExecutionProvider"]
     )
 
+    encoded_words = []
+    for word in selected_words:
+        phones, token_ids, source = encode_tokens(word, args.frontend_root, config)
+        encoded_words.append({
+            "text": word,
+            "g2p_source": source,
+            "phones": phones,
+            "token_ids": token_ids,
+        })
+
     reports = []
+    pause = np.zeros(int(sample_rate * 0.18), dtype=np.float32)
     for speaker_id in args.speaker_ids:
         if not 0 <= speaker_id < int(config["num_speakers"]):
             raise ValueError(f"Invalid speaker ID: {speaker_id}")
-        outputs = session.run(
-            ["output"],
-            {
-                "input": np.asarray([token_ids], dtype=np.int64),
-                "input_lengths": np.asarray([len(token_ids)], dtype=np.int64),
-                "scales": np.asarray([0.667, 1.0, 0.8], dtype=np.float32),
-                "sid": np.asarray([speaker_id], dtype=np.int64),
-            },
-        )
-        path = args.output_dir / f"char-speaker-{speaker_id}.wav"
-        audio_report = write_wav(path, outputs[0], sample_rate)
-        reports.append({"speaker_id": speaker_id, **audio_report})
+        pieces = []
+        for index, word in enumerate(encoded_words):
+            token_ids = word["token_ids"]
+            outputs = session.run(
+                ["output"],
+                {
+                    "input": np.asarray([token_ids], dtype=np.int64),
+                    "input_lengths": np.asarray([len(token_ids)], dtype=np.int64),
+                    "scales": np.asarray([0.667, 1.0, 0.8], dtype=np.float32),
+                    "sid": np.asarray([speaker_id], dtype=np.int64),
+                },
+            )
+            audio = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
+            if audio.size == 0 or not np.isfinite(audio).all():
+                raise ValueError(f"Invalid waveform for {word['text']!r}, speaker {speaker_id}")
+            if np.max(np.abs(audio)) <= 1.0e-7:
+                raise ValueError(f"Near-silent waveform for {word['text']!r}, speaker {speaker_id}")
+            pieces.append(audio)
+            if index + 1 < len(encoded_words):
+                pieces.append(pause)
+
+        path = args.output_dir / f"kala-speaker-{speaker_id}.wav"
+        audio_report = write_wav(path, np.concatenate(pieces), sample_rate)
+        reports.append({
+            "speaker_id": speaker_id,
+            **audio_report,
+            "words": [word["text"] for word in encoded_words],
+        })
 
     report = {
-        "text": args.word,
-        "g2p_source": source,
-        "phones": phones,
-        "token_ids": token_ids,
+        "texts": selected_words,
+        "words": encoded_words,
         "speaker_ids": args.speaker_ids,
         "samples": reports,
         "note": "Speaker IDs are checkpoint IDs; no gender or subjective quality is inferred.",
