@@ -9,7 +9,8 @@ android {
 
     defaultConfig {
         // Isolated POC only; production :app does not depend on this module.
-        minSdk = 23
+        // ONNX Runtime Android 1.28.0 requires API 24; this is isolated from :app.
+        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
