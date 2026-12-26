@@ -67,7 +67,7 @@ internal object NepaliTtsEngine {
             context = appContext.applicationContext
             val preferences = context!!.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             selectedVoiceValue = preferences.getString(KEY_SELECTED_VOICE, VOICE_CHITWAN)
-                ?.takeIf { it in setOf(VOICE_CHITWAN, VOICE_GOOGLE, VOICE_SETO_BAGH) }
+                ?.takeIf { it == VOICE_CHITWAN || it == VOICE_GOOGLE }
                 ?: VOICE_CHITWAN
             googleSpeakerIdValue = preferences.getInt(KEY_GOOGLE_SPEAKER, 0).coerceIn(0, 17)
             setoBaghSpeakerIdValue = preferences.getInt(KEY_SETO_BAGH_SPEAKER, 0).coerceIn(0, 17)
