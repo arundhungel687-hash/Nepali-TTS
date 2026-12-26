@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/kala-onnx-audit.yml'
       - 'training/scripts/kala_onnx_cpu_smoke.py'
+      - 'training/scripts/quantize_kala_experiment.py'
   workflow_dispatch:
 
 permissions:
@@ -122,6 +123,26 @@ jobs:
             --config audit/config.json \
             --frontend "$RUNNER_TEMP/nepa-newa-text-frontend" \
             --output-dir audit/samples
+
+      - name: Compare experimental dynamic-int8 Kala model with FP32
+        shell: bash
+        run: |
+          set -euo pipefail
+          python training/scripts/quantize_kala_experiment.py \
+            --model audit/kala.onnx \
+            --config audit/config.json \
+            --frontend "$RUNNER_TEMP/nepa-newa-text-frontend" \
+            --output-dir audit/quantization
+      - name: Upload Kala quantization experiment
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kala-Dynamic-INT8-Experiment
+          path: |
+            audit/quantization/report.json
+            audit/quantization/*.wav
+            audit/quantization/kala-dynamic-int8.onnx
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload graph inspection report
         uses: actions/upload-artifact@v4
