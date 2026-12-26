@@ -8,9 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Match the ONNX Runtime ABI already shipped by Sherpa-ONNX in :app.
-        // Keep this experiment isolated from production until combined loading
-        // and TalkBack synthesis are separately verified.
+        // Isolated POC only; production :app does not depend on this module.
         minSdk = 23
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -26,8 +24,9 @@ android {
 }
 
 dependencies {
-    // Same 1.28.2 runtime version as Sherpa-ONNX v2.0.4; isolated POC only.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.2")
+    // 1.28.0 is the published 1.28.x Android AAR on Maven Central.
+    // It is only for API exploration; do not package beside Sherpa's native runtime.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
