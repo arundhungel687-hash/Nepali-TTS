@@ -8,10 +8,17 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Isolated POC only; production :app does not depend on this module.
-        // ONNX Runtime Android 1.28.0 requires API 24; this is isolated from :app.
-        minSdk = 24
+        // API 23 compatibility is required by the production app.
+        // The POC uses the matching Sherpa ONNX native runtime plus the
+        // official ONNX Runtime 1.28.2 Java/JNI bridge (no duplicate runtime).
+        minSdk = 23
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir("src/main/jniLibs")
+        }
     }
 
     compileOptions {
@@ -25,9 +32,11 @@ android {
 }
 
 dependencies {
-    // 1.28.0 is the published 1.28.x Android AAR on Maven Central.
-    // It is only for API exploration; do not package beside Sherpa's native runtime.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+    // CI extracts the official 1.28.2 Java API from its pinned release archive.
+    // Do not package its libonnxruntime.so: Sherpa already packages the exact
+    // same native 1.28.2 runtime; only libonnxruntime4j_jni.so is added here.
+    implementation(files("libs/onnxruntime-1.28.2.jar"))
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -187,6 +187,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Prepare matching ONNX Runtime 1.28.2 Java and JNI bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="$RUNNER_TEMP/onnxruntime-android-1.28.2.zip"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
+            "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip" \
+            --output "$ZIP"
+          echo "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d  $ZIP" | sha256sum --check -
+          mkdir -p kala-poc/libs kala-poc/src/main/jniLibs
+          unzip -p "$ZIP" classes.jar > kala-poc/libs/onnxruntime-1.28.2.jar
+          test -s kala-poc/libs/onnxruntime-1.28.2.jar
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "kala-poc/src/main/jniLibs/$ABI"
+            unzip -p "$ZIP" "jni/$ABI/libonnxruntime4j_jni.so" > "kala-poc/src/main/jniLibs/$ABI/libonnxruntime4j_jni.so"
+            test -s "kala-poc/src/main/jniLibs/$ABI/libonnxruntime4j_jni.so"
+            if unzip -Z1 "$ZIP" | grep -qx "jni/$ABI/libonnxruntime.so"; then
+              echo "The POC must reuse Sherpa's ONNX Runtime library, not package a duplicate."
+            fi
+            readelf -d "kala-poc/src/main/jniLibs/$ABI/libonnxruntime4j_jni.so" | grep -q 'libonnxruntime.so'
+          done
+          echo "Prepared official ORT 1.28.2 Java classes and JNI bridge; Sherpa supplies the single shared native runtime."
+      
       - name: Compile isolated Kala ONNX Runtime proof of concept
         run: gradle --no-daemon --stacktrace :kala-poc:compileDebugKotlin
 
