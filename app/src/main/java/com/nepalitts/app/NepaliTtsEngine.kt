@@ -32,7 +32,7 @@ internal object NepaliTtsEngine {
     var selectedVoice: String
         get() = selectedVoiceValue
         set(value) {
-            if (value !in setOf(VOICE_CHITWAN, VOICE_GOOGLE, VOICE_SETO_BAGH)) return
+            if (value !in setOf(VOICE_CHITWAN, VOICE_GOOGLE)) return
             selectedVoiceValue = value
             context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 ?.edit()?.putString(KEY_SELECTED_VOICE, value)?.apply()

@@ -58,12 +58,6 @@ class NepaliTtsService : TextToSpeechService() {
     private fun modelForVoiceName(voiceName: String?): String? =
         NepaliVoiceNames.modelFor(voiceName)
 
-    private fun speakerForVoiceName(voiceName: String?): Int? =
-        NepaliVoiceNames.speakerFor(voiceName)
-
-    private fun setoBaghVoiceName(speaker: Int = NepaliTtsEngine.setoBaghSpeakerId): String =
-        NepaliVoiceNames.setoBaghName(speaker)
-
     override fun onIsValidVoiceName(voiceName: String?): Int {
         val model = modelForVoiceName(voiceName)
         return if (model != null && NepaliTtsEngine.isAvailable(this, model)) {
@@ -84,7 +78,6 @@ class NepaliTtsService : TextToSpeechService() {
                 saveLoadDiagnostic("failed", "आवाज स्थापना भएको छैन: $model")
                 return TextToSpeech.ERROR
             }
-            speakerForVoiceName(voiceName)?.let { NepaliTtsEngine.setoBaghSpeakerId = it }
             NepaliTtsEngine.get(model)
             NepaliTtsEngine.selectedVoice = model
             saveLoadDiagnostic("success", "आवाज लोड सफल भयो: $voiceName")
@@ -108,11 +101,6 @@ class NepaliTtsService : TextToSpeechService() {
             if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_GOOGLE)) {
                 add(Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
             }
-            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_SETO_BAGH)) {
-                repeat(18) { speaker ->
-                    add(Voice(setoBaghVoiceName(speaker), Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
-                }
-            }
         }
         return installed
     }
@@ -122,9 +110,8 @@ class NepaliTtsService : TextToSpeechService() {
         if (NepaliTtsEngine.isAvailable(this, selected)) return selected
         val fallback = listOf(
             NepaliTtsEngine.VOICE_CHITWAN,
-            NepaliTtsEngine.VOICE_GOOGLE,
-            NepaliTtsEngine.VOICE_SETO_BAGH
-        ).firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
+            NepaliTtsEngine.VOICE_GOOGLE
+).firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
         if (fallback != null) NepaliTtsEngine.selectedVoice = fallback
         return fallback
     }
@@ -134,7 +121,6 @@ class NepaliTtsService : TextToSpeechService() {
         return when (resolveInstalledVoice()) {
             NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
             NepaliTtsEngine.VOICE_CHITWAN -> "ne-NP-chitwan"
-            NepaliTtsEngine.VOICE_SETO_BAGH -> setoBaghVoiceName()
             else -> ""
         }
     }
@@ -174,7 +160,6 @@ class NepaliTtsService : TextToSpeechService() {
             val speed = (rate / 100.0f).coerceIn(0.5f, 2.0f)
             val speaker = when (voice) {
                 NepaliTtsEngine.VOICE_GOOGLE -> NepaliTtsEngine.googleSpeakerId.coerceIn(0, 17)
-                NepaliTtsEngine.VOICE_SETO_BAGH -> NepaliTtsEngine.setoBaghSpeakerId.coerceIn(0, 17)
                 else -> 0
             }
             // All models use the same offline Piper Nepali phonemizer. Seto Bagh's
@@ -191,16 +176,7 @@ class NepaliTtsService : TextToSpeechService() {
             // to a complete sample, including when Android reports an odd buffer size.
             val maxChunkSize = callback.maxBufferSize and -2
             check(maxChunkSize >= 2) { "Android TTS callback buffer is too small" }
-            val generation = if (voice == NepaliTtsEngine.VOICE_SETO_BAGH) {
-                val tokenSentences = Array(phonemes.size) { sentenceIndex ->
-                    Array(phonemes[sentenceIndex].size) { tokenIndex ->
-                        String(Character.toChars(phonemes[sentenceIndex][tokenIndex]))
-                    }
-                }
-                GenerationConfig(sid = speaker, speed = speed, tokens = tokenSentences)
-            } else {
-                GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
-            }
+            val generation = GenerationConfig(sid = speaker, speed = speed, phonemeCodepoints = phonemes)
             var totalSamples = 0L
             tts.generateWithConfigAndCallback("", generation) { samples ->
                 if (cancelled.get()) return@generateWithConfigAndCallback 0

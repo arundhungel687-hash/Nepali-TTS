@@ -172,58 +172,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             contentDescription = "Google नेपाली महिला स्वर मोडेल डाउनलोड र स्थापना गर्नुहोस्"
             setOnClickListener { installVoiceModel(NepaliModelInstaller.GOOGLE) }
         }
-        val installSetoBaghButton = Button(this).apply {
-            text = "Seto Bagh का १८ आवाज स्थापना गर्नुहोस्"
-            textSize = 18f
-            contentDescription = "Seto Bagh का १८ नेपाली आवाज डाउनलोड र स्थापना गर्नुहोस्"
-            setOnClickListener { installVoiceModel(NepaliModelInstaller.SETO_BAGH) }
-        }
-        val setoBaghVariantButton = Button(this).apply {
-            text = "Seto Bagh को अर्को स्वर छान्नुहोस्"
-            textSize = 18f
-            contentDescription = "Seto Bagh का १८ विकल्पमध्ये अर्को आवाज चयन गर्नुहोस्"
-            setOnClickListener {
-                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_SETO_BAGH)) {
-                    announce("Seto Bagh का आवाज पहिले स्थापना गर्नुहोस्।")
-                } else {
-                    val nextSpeaker = (NepaliTtsEngine.setoBaghSpeakerId + 1) % 18
-                    NepaliTtsEngine.setoBaghSpeakerId = nextSpeaker
-                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_SETO_BAGH
-                    restartNepaliEngine(
-                        "Seto Bagh आवाजको विकल्प " + (nextSpeaker + 1) +
-                            " चयन भयो। अब नेपालीमा पढ्नुहोस् थिचेर सुन्नुहोस्।"
-                    )
-                }
-            }
-        }
-        val setoBaghMaleButton = Button(this).apply {
-            text = "Seto Bagh पुरुष आवाज चयन गर्नुहोस्"
-            textSize = 18f
-            contentDescription = "Seto Bagh को पुरुष आवाज नम्बर १ चयन गर्नुहोस्"
-            setOnClickListener {
-                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_SETO_BAGH)) {
-                    announce("Seto Bagh आवाज पहिले स्थापना गर्नुहोस्।")
-                } else {
-                    NepaliTtsEngine.setoBaghSpeakerId = 0
-                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_SETO_BAGH
-                    restartNepaliEngine("Seto Bagh पुरुष आवाज चयन भयो।")
-                }
-            }
-        }
-        val setoBaghFemaleButton = Button(this).apply {
-            text = "Seto Bagh महिला आवाज चयन गर्नुहोस्"
-            textSize = 18f
-            contentDescription = "Seto Bagh को महिला आवाज नम्बर ३ चयन गर्नुहोस्"
-            setOnClickListener {
-                if (!NepaliTtsEngine.isAvailable(this@MainActivity, NepaliTtsEngine.VOICE_SETO_BAGH)) {
-                    announce("Seto Bagh आवाज पहिले स्थापना गर्नुहोस्।")
-                } else {
-                    NepaliTtsEngine.setoBaghSpeakerId = 2
-                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_SETO_BAGH
-                    restartNepaliEngine("Seto Bagh महिला आवाज चयन भयो।")
-                }
-            }
-        }
         val maleVoiceButton = Button(this).apply {
             text = "पुरुष आवाज चयन गर्नुहोस्"
             textSize = 18f
@@ -298,10 +246,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installChitwanButton, fullWidthParams())
         layout.addView(installGoogleButton, fullWidthParams())
-        layout.addView(installSetoBaghButton, fullWidthParams())
-        layout.addView(setoBaghVariantButton, fullWidthParams())
-        layout.addView(setoBaghMaleButton, fullWidthParams())
-        layout.addView(setoBaghFemaleButton, fullWidthParams())
         layout.addView(maleVoiceButton, fullWidthParams())
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
@@ -475,9 +419,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val voices = engine.voices.orEmpty()
         val desiredVoiceName = when (NepaliTtsEngine.selectedVoice) {
             NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
-            NepaliTtsEngine.VOICE_SETO_BAGH -> "ne-NP-seto-bagh-" +
-                NepaliTtsEngine.setoBaghSpeakerId.toString().padStart(2, '0')
-            else -> "ne-NP-chitwan"
+else -> "ne-NP-chitwan"
         }
         val nepaliVoice = voices.firstOrNull { it.name == desiredVoiceName }
             ?: voices.firstOrNull {
