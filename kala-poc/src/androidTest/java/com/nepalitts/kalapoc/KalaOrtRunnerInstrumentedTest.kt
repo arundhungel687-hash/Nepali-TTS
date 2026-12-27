@@ -21,15 +21,19 @@ class KalaOrtRunnerInstrumentedTest {
         val fixtures = JSONArray(fixtureText)
         assertEquals("Expected two sentences for two speakers", 4, fixtures.length())
 
+        Log.i("KalaOrtTest", "Reading model asset; model copy starting")
         val modelFile = File(context.cacheDir, "kala.onnx")
         instrumentation.context.assets.open("kala.onnx").use { source ->
             modelFile.outputStream().use { output -> source.copyTo(output) }
         }
 
+        Log.i("KalaOrtTest", "Model copy finished; bytes=" + modelFile.length())
         val seenSpeakers = mutableSetOf<Long>()
         val seenTexts = mutableSetOf<String>()
         try {
+            Log.i("KalaOrtTest", "Constructing KalaOrtRunner")
             KalaOrtRunner(modelFile.absolutePath).use { runner ->
+                Log.i("KalaOrtTest", "KalaOrtRunner constructed; beginning fixtures")
                 for (index in 0 until fixtures.length()) {
                     val input = fixtures.getJSONObject(index)
                     val text = input.getString("text")

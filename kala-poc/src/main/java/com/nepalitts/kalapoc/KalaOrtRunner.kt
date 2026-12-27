@@ -1,5 +1,6 @@
 package com.nepalitts.kalapoc
 
+import android.util.Log
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -24,8 +25,11 @@ class KalaOrtRunner(modelPath: String) : AutoCloseable {
             setIntraOpNumThreads(2)
             setInterOpNumThreads(1)
         }
+        val initStarted = System.nanoTime()
+        Log.i("KalaOrtRunner", "Creating ONNX session; modelBytes=" + java.io.File(modelPath).length())
         try {
             session = environment.createSession(modelPath, options)
+            Log.i("KalaOrtRunner", "ONNX session ready in " + ((System.nanoTime() - initStarted) / 1_000_000) + " ms")
         } finally {
             options.close()
         }
@@ -73,7 +77,10 @@ class KalaOrtRunner(modelPath: String) : AutoCloseable {
                             "scales" to scales,
                             "sid" to sid
                         )
+                        val inferenceStarted = System.nanoTime()
+                        Log.i("KalaOrtRunner", "Starting ONNX inference; tokens=" + tokenIds.size + ", speaker=" + speakerId)
                         session.run(inputs).use { result ->
+                            Log.i("KalaOrtRunner", "ONNX inference finished in " + ((System.nanoTime() - inferenceStarted) / 1_000_000) + " ms")
                             val waveformTensor = result.get("output").orElseThrow {
                                 IllegalStateException("Kala graph returned no waveform")
                             } as? OnnxTensor ?: error("Kala waveform output is not a tensor")
