@@ -12,64 +12,61 @@ if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
   exit 1
 fi
 
-echo "Waiting for Android package and activity services to become ready"
-SERVICES_READY=false
-for attempt in $(seq 1 150); do
-  if ! adb get-state >/dev/null 2>&1; then
-    echo "ADB device is temporarily unavailable (attempt $attempt/150)"
-    sleep 2
-    continue
-  fi
-  PACKAGE_STATUS="$(adb shell service check package 2>/dev/null || true)"
-  ACTIVITY_STATUS="$(adb shell service check activity 2>/dev/null || true)"
-  if [[ "$PACKAGE_STATUS" == *found* && "$ACTIVITY_STATUS" == *found* ]]; then
-    SERVICES_READY=true
-    break
-  fi
-  echo "Android services not ready (attempt $attempt/150): package=$PACKAGE_STATUS activity=$ACTIVITY_STATUS"
-  sleep 2
-done
-if [ "$SERVICES_READY" != true ]; then
-  echo "Android package/activity services did not become ready within 5 minutes."
-  adb get-state || true
-  adb logcat -d -t 500 || true
-  exit 1
-fi
+wait_for_android_services() {
+  local label="$1"
+  local ready=0
+  echo "Waiting for a stable Android system ($label)"
+  for attempt in $(seq 1 180); do
+    if ! adb get-state >/dev/null 2>&1; then
+      echo "ADB device unavailable ($attempt/180)"
+      sleep 2
+      continue
+    fi
 
-echo "Waiting for PackageManager queries to remain healthy"
-SUCCESSFUL_QUERIES=0
-for attempt in $(seq 1 60); do
-  if adb shell pm list packages >/dev/null 2>&1; then
-    SUCCESSFUL_QUERIES=$((SUCCESSFUL_QUERIES + 1))
-    echo "PackageManager query succeeded ($SUCCESSFUL_QUERIES/3; attempt $attempt/60)"
-    if [ "$SUCCESSFUL_QUERIES" -ge 3 ]; then break; fi
-  else
-    SUCCESSFUL_QUERIES=0
-    echo "PackageManager is still initializing (attempt $attempt/60)"
-  fi
-  sleep 5
-done
-if [ "$SUCCESSFUL_QUERIES" -lt 3 ]; then
-  echo "PackageManager did not remain responsive for three consecutive checks."
-  adb shell service check package || true
+    local boot package_status activity_status
+    boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    package_status="$(adb shell service check package 2>/dev/null || true)"
+    activity_status="$(adb shell service check activity 2>/dev/null || true)"
+
+    if [ "$boot" = "1" ] && [[ "$package_status" == *found* ]] && [[ "$activity_status" == *found* ]] && adb shell pm list packages >/dev/null 2>&1; then
+      ready=$((ready + 1))
+      echo "Android services healthy ($ready/6; attempt $attempt/180)"
+      if [ "$ready" -ge 6 ]; then
+        echo "Android package and activity services are stable."
+        return 0
+      fi
+    else
+      ready=0
+      echo "Android services not stable ($attempt/180): boot=$boot package=$package_status activity=$activity_status"
+    fi
+    sleep 10
+  done
+
+  echo "Android package/activity services did not remain healthy for six checks."
+  adb get-state || true
   adb logcat -d -t 800 || true
-  exit 1
-fi
+  return 1
+}
+
+wait_for_android_services "before installation"
 
 echo "Installing $TEST_APK"
 INSTALLED=false
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5; do
   if timeout 90s adb install -r "$TEST_APK"; then
     INSTALLED=true
     break
   fi
-  echo "APK installation failed (attempt $attempt/3); waiting before retry"
-  adb wait-for-device
-  sleep 10
+  echo "APK installation failed (attempt $attempt/5); rechecking Android services."
+  adb wait-for-device || true
+  if ! wait_for_android_services "after install attempt $attempt"; then
+    echo "Android services did not recover after installation failure."
+    break
+  fi
 done
 if [ "$INSTALLED" != true ]; then
   echo "APK installation failed after retries."
-  adb logcat -d -t 500
+  adb logcat -d -t 800 || true
   exit 1
 fi
 
@@ -90,6 +87,6 @@ set -e
 if [ "$TEST_STATUS" -ne 0 ]; then
   echo "Instrumentation failed or timed out (exit=$TEST_STATUS); collecting Kala stage logs."
   adb logcat -d -v time -s KalaOrtTest:I KalaOrtRunner:I AndroidRuntime:E System.err:W || true
-  adb logcat -d -t 500 || true
+  adb logcat -d -t 800 || true
   exit "$TEST_STATUS"
 fi
