@@ -14,6 +14,11 @@ fi
 echo "Waiting for Android package and activity services to become ready"
 SERVICES_READY=false
 for attempt in $(seq 1 150); do
+  if ! adb get-state >/dev/null 2>&1; then
+    echo "ADB device is temporarily unavailable (attempt $attempt/150)"
+    sleep 2
+    continue
+  fi
   PACKAGE_STATUS="$(adb shell service check package 2>/dev/null || true)"
   ACTIVITY_STATUS="$(adb shell service check activity 2>/dev/null || true)"
   if [[ "$PACKAGE_STATUS" == *found* && "$ACTIVITY_STATUS" == *found* ]]; then
@@ -29,29 +34,31 @@ if [ "$SERVICES_READY" != true ]; then
   adb logcat -d -t 500 || true
   exit 1
 fi
-# Binder registration can appear before PackageManager has finished scanning
-# system APKs. Require repeated successful package-manager queries, not just
-# service-manager visibility, before attempting installation.
+
+# Binder registration may precede PackageManager readiness. Require several
+# successful queries separated in time; do not use the newer "cmd package"
+# wrapper, which can fail while Android 11 is still finishing boot.
 echo "Waiting for PackageManager queries to remain healthy"
-PACKAGE_MANAGER_READY=false
-for attempt in $(seq 1 60); do
+SUCCESSFUL_QUERIES=0
+for attempt in $(seq 1 90); do
   if adb shell pm list packages >/dev/null 2>&1; then
-    PACKAGE_MANAGER_READY=true
-    echo "PackageManager query succeeded (attempt $attempt/60)"
-    break
+    SUCCESSFUL_QUERIES=$((SUCCESSFUL_QUERIES + 1))
+    echo "PackageManager query succeeded ($SUCCESSFUL_QUERIES/3; attempt $attempt/90)"
+    if [ "$SUCCESSFUL_QUERIES" -ge 3 ]; then
+      break
+    fi
+  else
+    SUCCESSFUL_QUERIES=0
+    echo "PackageManager is still initializing (attempt $attempt/90)"
   fi
-  echo "PackageManager is still initializing (attempt $attempt/60)"
   sleep 5
 done
-if [ "$PACKAGE_MANAGER_READY" != true ]; then
-  echo "PackageManager did not become responsive within 5 minutes."
+if [ "$SUCCESSFUL_QUERIES" -lt 3 ]; then
+  echo "PackageManager did not remain responsive for three consecutive checks."
   adb shell service check package || true
   adb logcat -d -t 800 || true
   exit 1
 fi
-
-# Confirm the package command itself works immediately before install.
-adb shell cmd package list packages >/dev/null
 
 echo "Installing $TEST_APK"
 INSTALLED=false
