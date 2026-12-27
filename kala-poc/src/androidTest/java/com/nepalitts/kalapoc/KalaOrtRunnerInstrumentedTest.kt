@@ -65,6 +65,17 @@ class KalaOrtRunnerInstrumentedTest {
                             ", real_time_factor=" + realTimeFactor +
                             ", samples=" + samples.size
                     )
+                    // Android instrumentation logcat is not consistently included
+                    // in hosted-runner job output. Mirror metrics to stdout so CI
+                    // retains per-sentence latency and RTF for device-readiness review.
+                    println(
+                        "KALA_INFERENCE_METRIC sentence=" + (index + 1) +
+                            " speaker=" + speakerId +
+                            " inference_seconds=" + inferenceSeconds +
+                            " audio_seconds=" + audioSeconds +
+                            " real_time_factor=" + realTimeFactor +
+                            " samples=" + samples.size
+                    )
                     assertTrue("Expected a non-empty waveform for " + text + " / speaker " + speakerId, samples.isNotEmpty())
                     assertTrue("Expected finite waveform samples", samples.all { it.isFinite() })
                     assertTrue("Expected non-zero waveform output", samples.any { kotlin.math.abs(it) > 1.0e-7f })
