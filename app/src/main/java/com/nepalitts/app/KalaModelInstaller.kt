@@ -192,7 +192,7 @@ internal object KalaModelInstaller {
     /** Verify the exact immutable Git blob, including Git's "blob size\\0" prefix. */
     private fun gitBlobSha1(file: File): String {
         val digest = MessageDigest.getInstance("SHA-1")
-        digest.update("blob ${file.length()}\\u0000".toByteArray(Charsets.UTF_8))
+        digest.update("blob ${file.length()}\u0000".toByteArray(Charsets.UTF_8))
         FileInputStream(file).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
