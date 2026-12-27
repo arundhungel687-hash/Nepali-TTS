@@ -28,12 +28,15 @@ android {
         targetSdk = 35
         versionCode = 4
         versionName = "2.0.0-alpha02"
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // ABI filters belong inside defaultConfig in the Android Gradle DSL.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir("src/main/jniLibs")
         }
     }
 
@@ -42,40 +45,30 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures {
-        viewBinding = true
-    }
+    buildFeatures { viewBinding = true }
 
     packaging {
-        jniLibs {
-            useLegacyPackaging = false
-        }
+        jniLibs { useLegacyPackaging = false }
         resources {
-            excludes += setOf(
-                "META-INF/AL2.0",
-                "META-INF/LGPL2.1"
-            )
+            excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
         }
     }
 }
 
 dependencies {
-    // Sherpa-ONNX supplies the offline VITS runtime and JNI bindings.
+    // Sherpa supplies the existing offline Piper VITS path and shared native ORT runtime.
     implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
-
-    // Piper phonemizer is required by the official Nepali Piper VITS models.
+    // Matching ONNX Runtime Java API; its JNI bridge is extracted by CI.
+    // Do not package a second libonnxruntime.so: Sherpa already bundles 1.28.2.
+    implementation(files("libs/onnxruntime-1.28.2.jar"))
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
-
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-
-    testImplementation("junit:junit:4.13.2")
     implementation("com.google.code.gson:gson:2.11.0")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
