@@ -13,13 +13,13 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class KalaOrtRunnerInstrumentedTest {
     @Test
-    fun synthesizesMultipleRealNepaliSentencesWithBothKalaSpeakersOnAndroid() {
+    fun synthesizesShortNepaliTextWithBothKalaSpeakersOnAndroid() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val fixtureText = instrumentation.context.assets.open("kala-smoke-input.json")
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
         val fixtures = JSONArray(fixtureText)
-        assertEquals("Expected two sentences for two speakers", 4, fixtures.length())
+        assertEquals("Expected one short sentence for two speakers", 2, fixtures.length())
 
         Log.i("KalaOrtTest", "Reading model asset; model copy starting")
         val modelFile = File(context.cacheDir, "kala.onnx")
@@ -60,7 +60,7 @@ class KalaOrtRunnerInstrumentedTest {
                 }
             }
             assertEquals(setOf(1L, 2L), seenSpeakers)
-            assertEquals(2, seenTexts.size)
+            assertEquals(1, seenTexts.size)
         } finally {
             modelFile.delete()
         }

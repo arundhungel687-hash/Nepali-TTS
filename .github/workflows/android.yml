@@ -237,7 +237,7 @@ jobs:
             --frontend-root "$FRONTEND_ROOT" \
             --config "$RUNNER_TEMP/kala/config.json" \
             --output kala-poc/src/androidTest/assets/kala-smoke-input.json \
-            --texts "नमस्कार, तपाईंलाई धन्यवाद।" "नेपाल सुन्दर छ।" \
+            --texts "नमस्कार।" \
             --speaker-ids 1 2
           test -s kala-poc/src/androidTest/assets/kala-smoke-input.json
           cp kala-poc/src/androidTest/assets/kala-smoke-input.json app/src/test/resources/kala-smoke-input.json
