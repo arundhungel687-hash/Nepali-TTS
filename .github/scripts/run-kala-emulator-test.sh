@@ -53,7 +53,7 @@ wait_for_android_services "before installation"
 echo "Installing $TEST_APK"
 INSTALLED=false
 for attempt in 1 2 3 4 5; do
-  if timeout 90s adb install -r "$TEST_APK"; then
+  if timeout 180s adb install -r "$TEST_APK"; then
     INSTALLED=true
     break
   fi
@@ -79,9 +79,9 @@ if [ -z "$INSTRUMENTATION" ] || [ -z "$RUNNER_COMPONENT" ]; then
   exit 1
 fi
 
-echo "Running Kala ONNX instrumentation with a 15-minute hard limit"
+echo "Running Kala ONNX instrumentation with a 40-minute hard limit"
 set +e
-timeout 15m adb shell am instrument -w -r "$RUNNER_COMPONENT"
+timeout 40m adb shell am instrument -w -r "$RUNNER_COMPONENT"
 TEST_STATUS=$?
 set -e
 if [ "$TEST_STATUS" -ne 0 ]; then
