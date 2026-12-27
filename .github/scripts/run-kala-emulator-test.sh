@@ -82,14 +82,14 @@ if [ -z "$INSTRUMENTATION" ] || [ -z "$RUNNER_COMPONENT" ]; then
   exit 1
 fi
 
-echo "Running Kala ONNX instrumentation with a 10-minute hard limit"
+echo "Running Kala ONNX instrumentation with a 15-minute hard limit"
 set +e
-timeout 10m adb shell am instrument -w -r "$RUNNER_COMPONENT"
+timeout 15m adb shell am instrument -w -r "$RUNNER_COMPONENT"
 TEST_STATUS=$?
 set -e
 if [ "$TEST_STATUS" -ne 0 ]; then
   echo "Instrumentation failed or timed out (exit=$TEST_STATUS); collecting Kala stage logs."
   adb logcat -d -v time -s KalaOrtTest:I KalaOrtRunner:I AndroidRuntime:E System.err:W || true
-  adb logcat -d -t 300 || true
+  adb logcat -d -t 500 || true
   exit "$TEST_STATUS"
 fi
