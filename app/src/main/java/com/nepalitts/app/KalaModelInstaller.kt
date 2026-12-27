@@ -24,15 +24,21 @@ internal object KalaModelInstaller {
     const val SAMPLE_RATE = 22050
     const val MODEL_BYTES = 77746361L
     const val MODEL_SHA256 = "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd"
+    const val LEXICON_BYTES = 7040134L
+    const val LEXICON_GIT_BLOB_SHA1 = "7409799507dbc890ab2c05f594a47059c18af9de"
 
     private const val REVISION = "90a66e818fbb4e19a8ba9b191da422a70e46a296"
     private const val MODEL_FILE = "real_nepali_v02_kala.fp32.onnx"
     private const val CONFIG_FILE = "config.json"
+    private const val LEXICON_FILE = "candidates_lexicon.tsv"
+    private const val FRONTEND_REVISION = "b7395f282b74ee50ef24a93fa6a87778cf8f6226"
     private const val MARKER_FILE = ".verified_model_sha256"
     private const val MODEL_URL =
         "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$MODEL_FILE"
     private const val CONFIG_URL =
         "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$CONFIG_FILE"
+    private const val LEXICON_URL =
+        "https://raw.githubusercontent.com/Ampixa/nepa-newa-text-frontend/$FRONTEND_REVISION/data/frontend/$LEXICON_FILE"
 
     fun modelDirectory(context: Context): File =
         File(context.filesDir, "voices/$MODEL_ID")
@@ -42,6 +48,7 @@ internal object KalaModelInstaller {
         val model = File(directory, MODEL_FILE)
         val config = File(directory, CONFIG_FILE)
         val marker = File(directory, MARKER_FILE)
+        val lexicon = File(directory, LEXICON_FILE)
         return runCatching {
             model.isFile &&
                 model.length() == MODEL_BYTES &&
@@ -49,7 +56,8 @@ internal object KalaModelInstaller {
                 marker.isFile &&
                 marker.readText().trim() == MODEL_SHA256 &&
                 sha256(model) == MODEL_SHA256 &&
-                validateConfigText(config.readText())
+                validateConfigText(config.readText()) &&
+                isValidLexicon(lexicon)
         }.getOrDefault(false)
     }
 
@@ -63,7 +71,7 @@ internal object KalaModelInstaller {
             return
         }
 
-        val requiredBytes = MODEL_BYTES * 2L + 32L * 1024L * 1024L
+        val requiredBytes = MODEL_BYTES * 2L + LEXICON_BYTES + 32L * 1024L * 1024L
         val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
         check(availableBytes >= requiredBytes) {
             "Kala आवाज स्थापना गर्न कम्तीमा " +
@@ -103,6 +111,16 @@ internal object KalaModelInstaller {
             download(CONFIG_URL, config) { _, _ -> }
             check(validateConfigText(config.readText())) {
                 "Kala को config.json अपेक्षित checkpoint सँग मेल खाएन"
+            }
+
+            progress("नेपाली उच्चारण शब्दकोश डाउनलोड हुँदैछ")
+            val lexicon = File(staging, LEXICON_FILE)
+            download(LEXICON_URL, lexicon) { received, total ->
+                val percent = if (total > 0L) (received * 100L / total).toInt() else -1
+                progress(if (percent >= 0) "नेपाली शब्दकोश डाउनलोड: $percent%" else "नेपाली शब्दकोश डाउनलोड हुँदैछ")
+            }
+            check(isValidLexicon(lexicon)) {
+                "नेपाली शब्दकोशको आकार, संस्करण वा सामग्री प्रमाणीकरण भएन"
             }
 
             File(staging, MARKER_FILE).writeText(MODEL_SHA256)
@@ -153,12 +171,39 @@ internal object KalaModelInstaller {
         val model = File(directory, MODEL_FILE)
         val config = File(directory, CONFIG_FILE)
         val marker = File(directory, MARKER_FILE)
+        val lexicon = File(directory, LEXICON_FILE)
         return model.isFile &&
             model.length() == MODEL_BYTES &&
             config.isFile &&
             marker.isFile &&
             marker.readText().trim() == MODEL_SHA256 &&
-            validateConfigText(config.readText())
+            validateConfigText(config.readText()) &&
+            isValidLexicon(lexicon)
+    }
+
+
+    private fun isValidLexicon(file: File): Boolean = runCatching {
+        require(file.isFile && file.length() == LEXICON_BYTES)
+        require(gitBlobSha1(file) == LEXICON_GIT_BLOB_SHA1)
+        KalaLexicon.load(file)
+        true
+    }.getOrDefault(false)
+
+    /** Verify the exact immutable Git blob, including Git's "blob size\\0" prefix. */
+    private fun gitBlobSha1(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        digest.update("blob ${file.length()}\\u0000".toByteArray(Charsets.UTF_8))
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
     }
 
     private fun download(
