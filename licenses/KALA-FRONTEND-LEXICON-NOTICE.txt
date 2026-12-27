@@ -1,0 +1,16 @@
+Kala frontend lexicon attribution
+
+Source: Ampixa, nepa-newa-text-frontend, revision
+b7395f282b74ee50ef24a93fa6a87778cf8f6226,
+data/frontend/candidates_lexicon.tsv.
+
+The frontend candidate artifact is distributed under MIT. Its source
+pronunciation data includes the Nepali Google language-resource lexicon:
+Google Inc. (2018), google/language-resources, revision
+a90601024f07ab7e96c911243324e0adeb16da96, licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0).
+
+The upstream NOTICE identifies this source. Redistribution or derivative use
+of the Google-derived pronunciation data requires attribution under CC BY 4.0.
+The lexicon is intended to be downloaded into app-private storage and is not
+bundled inside the APK.
