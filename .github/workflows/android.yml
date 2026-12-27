@@ -7,6 +7,7 @@ on:
       - nepali-tts-v2
       - seto-bagh-model-prototype
       - nepali-voice-quality-v2
+      - kala-emulator-short-smoke
   workflow_dispatch:
 
 # Keep only the newest build for this branch; repeated commits must not
