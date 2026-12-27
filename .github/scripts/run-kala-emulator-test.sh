@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-gradle --no-daemon --stacktrace :kala-poc:assembleDebugAndroidTest
+echo "Building Kala Android instrumentation APK"
+timeout 8m gradle --no-daemon --stacktrace :kala-poc:assembleDebugAndroidTest
 find kala-poc/build/outputs -type f -name "*.apk" -print
 
 TEST_APK="$(find kala-poc/build/outputs -type f -name "*androidTest*.apk" -print -quit)"
@@ -35,21 +36,16 @@ if [ "$SERVICES_READY" != true ]; then
   exit 1
 fi
 
-# Binder registration may precede PackageManager readiness. Require several
-# successful queries separated in time; do not use the newer "cmd package"
-# wrapper, which can fail while Android 11 is still finishing boot.
 echo "Waiting for PackageManager queries to remain healthy"
 SUCCESSFUL_QUERIES=0
-for attempt in $(seq 1 90); do
+for attempt in $(seq 1 60); do
   if adb shell pm list packages >/dev/null 2>&1; then
     SUCCESSFUL_QUERIES=$((SUCCESSFUL_QUERIES + 1))
-    echo "PackageManager query succeeded ($SUCCESSFUL_QUERIES/3; attempt $attempt/90)"
-    if [ "$SUCCESSFUL_QUERIES" -ge 3 ]; then
-      break
-    fi
+    echo "PackageManager query succeeded ($SUCCESSFUL_QUERIES/3; attempt $attempt/60)"
+    if [ "$SUCCESSFUL_QUERIES" -ge 3 ]; then break; fi
   else
     SUCCESSFUL_QUERIES=0
-    echo "PackageManager is still initializing (attempt $attempt/90)"
+    echo "PackageManager is still initializing (attempt $attempt/60)"
   fi
   sleep 5
 done
@@ -63,7 +59,7 @@ fi
 echo "Installing $TEST_APK"
 INSTALLED=false
 for attempt in 1 2 3; do
-  if adb install -r "$TEST_APK"; then
+  if timeout 90s adb install -r "$TEST_APK"; then
     INSTALLED=true
     break
   fi
@@ -86,4 +82,5 @@ if [ -z "$INSTRUMENTATION" ] || [ -z "$RUNNER_COMPONENT" ]; then
   exit 1
 fi
 
-adb shell am instrument -w -r "$RUNNER_COMPONENT"
+echo "Running Kala ONNX instrumentation with a 10-minute hard limit"
+timeout 10m adb shell am instrument -w -r "$RUNNER_COMPONENT"
