@@ -50,7 +50,21 @@ class KalaOrtRunnerInstrumentedTest {
                     Log.i("KalaOrtTest", "Synthesizing sentence " + (index + 1) +
                         "/" + fixtures.length() + ", speaker=" + speakerId +
                         ", phones=" + phones.length() + ", tokens=" + tokenIds.size)
+                    val inferenceStartedAt = android.os.SystemClock.elapsedRealtime()
                     val samples = runner.synthesize(tokenIds = tokenIds, speakerId = speakerId)
+                    val inferenceSeconds =
+                        (android.os.SystemClock.elapsedRealtime() - inferenceStartedAt) / 1000.0
+                    val audioSeconds = samples.size / 22050.0
+                    val realTimeFactor = inferenceSeconds / audioSeconds
+                    Log.i(
+                        "KalaOrtTest",
+                        "Inference finished: sentence=" + (index + 1) +
+                            ", speaker=" + speakerId +
+                            ", inference_seconds=" + inferenceSeconds +
+                            ", audio_seconds=" + audioSeconds +
+                            ", real_time_factor=" + realTimeFactor +
+                            ", samples=" + samples.size
+                    )
                     assertTrue("Expected a non-empty waveform for " + text + " / speaker " + speakerId, samples.isNotEmpty())
                     assertTrue("Expected finite waveform samples", samples.all { it.isFinite() })
                     assertTrue("Expected non-zero waveform output", samples.any { kotlin.math.abs(it) > 1.0e-7f })
