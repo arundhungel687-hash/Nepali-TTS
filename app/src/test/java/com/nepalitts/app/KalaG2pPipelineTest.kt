@@ -1,0 +1,52 @@
+package com.nepalitts.app
+
+import com.google.gson.JsonParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNotNull
+import org.junit.Test
+
+/**
+ * End-to-end differential test: Kotlin G2P + lexicon + token encoder must
+ * produce the exact same phone stream and IDs as the pinned Python frontend.
+ */
+class KalaG2pPipelineTest {
+    @Test
+    fun matchesPinnedPythonPhonesAndKalaTokenIdsForRealSentences() {
+        val loader = javaClass.classLoader!!
+        val configStream = loader.getResourceAsStream("kala-config.json")
+        val lexiconStream = loader.getResourceAsStream("candidates_lexicon.tsv")
+        val fixtureStream = loader.getResourceAsStream("kala-smoke-input.json")
+        assumeNotNull(
+            "CI supplies pinned model config, full candidate lexicon and Python fixtures",
+            configStream, lexiconStream, fixtureStream
+        )
+
+        val config = configStream!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
+        val lexicon = lexiconStream!!.use { NepaliLexiconTsv.parse(it) }
+        val fixtures = fixtureStream!!.bufferedReader(Charsets.UTF_8).use {
+            JsonParser.parseReader(it).asJsonArray
+        }
+        assertEquals("Expected two real Nepali sentence fixtures × two speakers", 4, fixtures.size())
+
+        val seenTexts = mutableSetOf<String>()
+        val seenSpeakers = mutableSetOf<Int>()
+        for (fixture in fixtures) {
+            val item = fixture.asJsonObject
+            val text = item.get("text").asString
+            val expectedPhones = item.getAsJsonArray("phones").map { it.asString }
+            val expectedIds = item.getAsJsonArray("token_ids").map { it.asLong }
+            val speaker = item.get("speaker_id").asInt
+
+            val actual = KalaG2pPipeline.encode(text, lexicon, vocabulary)
+            assertEquals("Kotlin phones for: $text", expectedPhones, actual.phones)
+            assertEquals("Kotlin Kala token IDs for: $text", expectedIds, actual.tokenIds)
+            assertTrue("Fixture must use public human speaker IDs", speaker == 1 || speaker == 2)
+            seenTexts += text
+            seenSpeakers += speaker
+        }
+        assertEquals(2, seenTexts.size)
+        assertEquals(setOf(1, 2), seenSpeakers)
+    }
+}
