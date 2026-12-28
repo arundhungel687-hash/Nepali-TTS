@@ -1,0 +1,55 @@
+package com.nepalitts.app
+import android.content.Context
+import java.io.File
+
+/** Lazily loads the verified Kala checkpoint and pinned Nepali frontend. */
+internal object KalaTtsRuntime {
+ private val lock = Any()
+ @Volatile private var runner: KalaOrtRunner? = null
+ @Volatile private var lexicon: Map<String, List<String>>? = null
+ @Volatile private var vocabulary: KalaTokenEncoder.Vocabulary? = null
+
+ fun initialize(context: Context) = synchronized(lock) {
+  if (runner != null && lexicon != null && vocabulary != null) return@synchronized
+  check(KalaModelInstaller.isInstalled(context)) { "Kala को नेपाली आवाज पूर्ण रूपमा स्थापना भएको छैन" }
+  val directory = KalaModelInstaller.modelDirectory(context)
+  val configText = File(directory, KalaModelInstaller.CONFIG_FILE).readText(Charsets.UTF_8)
+  check(KalaModelInstaller.validateConfigText(configText)) { "Kala को config.json प्रमाणीकरण असफल भयो" }
+  val loadedVocabulary = KalaTokenEncoder.vocabularyFromConfig(configText)
+  val loadedLexicon = KalaLexicon.load(File(directory, KalaModelInstaller.LEXICON_FILE))
+  val loadedRunner = KalaOrtRunner(File(directory, KalaModelInstaller.MODEL_FILE).absolutePath)
+  vocabulary = loadedVocabulary
+  lexicon = loadedLexicon
+  runner = loadedRunner
+ }
+
+ /** Stream bounded float-PCM chunks and stop between inference/chunk boundaries. */
+ fun synthesize(context: Context, text: String, speakerId: Long,
+  isCancelled: () -> Boolean, onSamples: (FloatArray) -> Boolean): Long {
+  initialize(context)
+  val activeRunner = runner ?: error("Kala ONNX runtime तयार भएन")
+  val activeLexicon = lexicon ?: error("Kala शब्दकोश तयार भएन")
+  val activeVocabulary = vocabulary ?: error("Kala token तालिका तयार भएन")
+  val sentences = text.split(Regex("(?<=[।!?])\\s+|[\\r\\n]+"))
+   .map { it.trim() }.filter { it.isNotEmpty() }
+  check(sentences.isNotEmpty()) { "नेपाली पाठ खाली छ" }
+  var total = 0L
+  for (sentence in sentences) {
+   if (isCancelled()) break
+   val encoded = KalaG2pPipeline.encode(sentence, activeLexicon, activeVocabulary)
+   val samples = activeRunner.synthesize(encoded.tokenIds.toLongArray(), speakerId)
+   var offset = 0
+   while (offset < samples.size && !isCancelled()) {
+    val end = minOf(offset + 8192, samples.size)
+    if (!onSamples(samples.copyOfRange(offset, end))) return total
+    total += (end - offset).toLong()
+    offset = end
+   }
+  }
+  return total
+ }
+ fun release() = synchronized(lock) {
+  runCatching { runner?.close() }
+  runner = null; lexicon = null; vocabulary = null
+ }
+}

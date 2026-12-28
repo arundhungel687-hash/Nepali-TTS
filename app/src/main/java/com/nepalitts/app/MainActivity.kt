@@ -172,6 +172,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             contentDescription = "Google नेपाली महिला स्वर मोडेल डाउनलोड र स्थापना गर्नुहोस्"
             setOnClickListener { installVoiceModel(NepaliModelInstaller.GOOGLE) }
         }
+        val installKalaButton = Button(this).apply {
+            text = "Kala का दुई नयाँ आवाज स्थापना गर्नुहोस्"
+            textSize = 18f
+            contentDescription = "Kala नेपालीका दुई आवाजका लागि मोडेल र शब्दकोश डाउनलोड गर्नुहोस्"
+            setOnClickListener { installKalaModel() }
+        }
+        val kalaOneButton = Button(this).apply {
+            text = "Kala आवाज १ चयन गर्नुहोस्"; textSize = 18f
+            setOnClickListener { selectKalaVoice(NepaliTtsEngine.VOICE_KALA_BARSHA, "Kala आवाज १ चयन भयो।") }
+        }
+        val kalaTwoButton = Button(this).apply {
+            text = "Kala आवाज २ चयन गर्नुहोस्"; textSize = 18f
+            setOnClickListener { selectKalaVoice(NepaliTtsEngine.VOICE_KALA_KALA, "Kala आवाज २ चयन भयो।") }
+        }
         val maleVoiceButton = Button(this).apply {
             text = "पुरुष आवाज चयन गर्नुहोस्"
             textSize = 18f
@@ -246,6 +260,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(diagnosticButton, fullWidthParams())
         layout.addView(installChitwanButton, fullWidthParams())
         layout.addView(installGoogleButton, fullWidthParams())
+        layout.addView(installKalaButton, fullWidthParams())
+        layout.addView(kalaOneButton, fullWidthParams())
+        layout.addView(kalaTwoButton, fullWidthParams())
         layout.addView(maleVoiceButton, fullWidthParams())
         layout.addView(femaleVoiceButton, fullWidthParams())
         layout.addView(googleVariantButton, fullWidthParams())
@@ -340,6 +357,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun installKalaModel() {
+        if (!modelInstallInProgress.compareAndSet(false, true)) { announce("अर्को नेपाली आवाज स्थापना हुँदैछ। कृपया त्यो पूरा भएपछि मात्र फेरि प्रयास गर्नुहोस्।"); return }
+        announce("Kala का दुई नेपाली आवाज स्थापना सुरु हुँदैछ। मोडेल र शब्दकोश डाउनलोड हुँदैछन्।")
+        Thread {
+            try {
+                KalaModelInstaller.install(this) { message -> runOnUiThread { showStatus(message); status.announceForAccessibility(message) } }
+                runOnUiThread { NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA; restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ चयन गरिएको छ।") }
+            } catch (error: Throwable) {
+                runOnUiThread { announce("Kala आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि")) }
+            } finally { modelInstallInProgress.set(false) }
+        }.start()
+    }
+
+    private fun selectKalaVoice(model: String, announcement: String) {
+        if (!KalaModelInstaller.isInstalled(this)) { announce("पहिले Kala का दुई आवाज स्थापना गर्नुहोस्।"); return }
+        NepaliTtsEngine.selectedVoice = model
+        restartNepaliEngine(announcement + " इन्जिन तयार भएपछि नमुना पाठ सुन्नुहोस्।")
+    }
+
     private fun restartNepaliEngine(announcement: String) {
         try {
             engineReady = false
@@ -417,10 +453,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun findNepaliVoice(): Boolean {
         val engine = tts ?: return false
         val voices = engine.voices.orEmpty()
-        val desiredVoiceName = when (NepaliTtsEngine.selectedVoice) {
-            NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
-else -> "ne-NP-chitwan"
-        }
+        val desiredVoiceName = NepaliVoiceNames.nameFor(NepaliTtsEngine.selectedVoice) ?: NepaliVoiceNames.CHITWAN
         val nepaliVoice = voices.firstOrNull { it.name == desiredVoiceName }
             ?: voices.firstOrNull {
                 val code = it.locale.language.lowercase(Locale.ROOT)

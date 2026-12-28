@@ -38,7 +38,8 @@ class NepaliTtsService : TextToSpeechService() {
         return try {
             NepaliTtsEngine.initialize(applicationContext)
             if (resolveInstalledVoice() == null) return TextToSpeech.LANG_MISSING_DATA
-            NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
+            if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_KALA_BARSHA || NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_KALA_KALA) KalaTtsRuntime.initialize(applicationContext)
+            else NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
             saveLoadDiagnostic("success", "मोडेल लोड सफल भयो")
             Log.i(TAG, "Nepali voice loaded: ${NepaliTtsEngine.selectedVoice}")
             availability
@@ -78,7 +79,8 @@ class NepaliTtsService : TextToSpeechService() {
                 saveLoadDiagnostic("failed", "आवाज स्थापना भएको छैन: $model")
                 return TextToSpeech.ERROR
             }
-            NepaliTtsEngine.get(model)
+            if (model == NepaliTtsEngine.VOICE_KALA_BARSHA || model == NepaliTtsEngine.VOICE_KALA_KALA) KalaTtsRuntime.initialize(applicationContext)
+            else NepaliTtsEngine.get(model)
             NepaliTtsEngine.selectedVoice = model
             saveLoadDiagnostic("success", "आवाज लोड सफल भयो: $voiceName")
             Log.i(TAG, "Nepali voice loaded by name: $voiceName")
@@ -101,6 +103,10 @@ class NepaliTtsService : TextToSpeechService() {
             if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_GOOGLE)) {
                 add(Voice("ne-NP-google", Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
             }
+            if (NepaliTtsEngine.isAvailable(this@NepaliTtsService, NepaliTtsEngine.VOICE_KALA_BARSHA)) {
+                add(Voice(NepaliVoiceNames.KALA_BARSHA, Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+                add(Voice(NepaliVoiceNames.KALA_KALA, Locale("ne", "NP"), Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, emptySet()))
+            }
         }
         return installed
     }
@@ -108,21 +114,15 @@ class NepaliTtsService : TextToSpeechService() {
     private fun resolveInstalledVoice(): String? {
         val selected = NepaliTtsEngine.selectedVoice
         if (NepaliTtsEngine.isAvailable(this, selected)) return selected
-        val fallback = listOf(
-            NepaliTtsEngine.VOICE_CHITWAN,
-            NepaliTtsEngine.VOICE_GOOGLE
-).firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
+        val fallback = listOf(NepaliTtsEngine.VOICE_CHITWAN, NepaliTtsEngine.VOICE_GOOGLE, NepaliTtsEngine.VOICE_KALA_BARSHA, NepaliTtsEngine.VOICE_KALA_KALA)
+            .firstOrNull { NepaliTtsEngine.isAvailable(this, it) }
         if (fallback != null) NepaliTtsEngine.selectedVoice = fallback
         return fallback
     }
 
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String {
         // Never advertise a default voice that is not actually installed.
-        return when (resolveInstalledVoice()) {
-            NepaliTtsEngine.VOICE_GOOGLE -> "ne-NP-google"
-            NepaliTtsEngine.VOICE_CHITWAN -> "ne-NP-chitwan"
-            else -> ""
-        }
+        return NepaliVoiceNames.nameFor(resolveInstalledVoice().orEmpty()) ?: ""
     }
 
     override fun onStop() {
@@ -147,8 +147,39 @@ class NepaliTtsService : TextToSpeechService() {
             NepaliTtsEngine.initialize(applicationContext)
             val voice = resolveInstalledVoice()
                 ?: throw IllegalStateException("कुनै नेपाली आवाज स्थापना भएको छैन")
-            val tts = NepaliTtsEngine.get(voice)
             val text = request.charSequenceText?.toString().orEmpty()
+            if (text.isBlank()) {
+                val rate = if (voice == NepaliTtsEngine.VOICE_KALA_BARSHA || voice == NepaliTtsEngine.VOICE_KALA_KALA) KalaModelInstaller.SAMPLE_RATE else NepaliTtsEngine.get(voice).sampleRate()
+                callback.start(rate, AudioFormat.ENCODING_PCM_16BIT, 1)
+                if (!cancelled.get()) callback.done()
+                terminalSent = true
+                return
+            }
+            if (voice == NepaliTtsEngine.VOICE_KALA_BARSHA || voice == NepaliTtsEngine.VOICE_KALA_KALA) {
+                val speakerId = if (voice == NepaliTtsEngine.VOICE_KALA_BARSHA) 1L else 2L
+                val start = callback.start(KalaModelInstaller.SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
+                check(start == TextToSpeech.SUCCESS) { "Android ले Kala अडियो सुरु गर्न स्वीकार गरेन: $start" }
+                val maxBytes = callback.maxBufferSize and -2
+                check(maxBytes >= 2) { "Android TTS callback buffer is too small" }
+                val volume = (request.params?.getFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) ?: 1.0f).coerceIn(0.0f, 1.0f)
+                val total = KalaTtsRuntime.synthesize(applicationContext, text, speakerId,
+                    isCancelled = { cancelled.get() || callbackFailed.get() }) { samples ->
+                    if (cancelled.get() || callbackFailed.get()) false else {
+                        val bytes = Pcm16Encoder.convert(samples, volume = volume, gain = 1.8f)
+                        var offset = 0
+                        while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
+                            val count = minOf(maxBytes, bytes.size - offset)
+                            if (count <= 0 || callback.audioAvailable(bytes, offset, count) != TextToSpeech.SUCCESS) { callbackFailed.set(true); break }
+                            offset += count
+                        }
+                        !cancelled.get() && !callbackFailed.get()
+                    }
+                }
+                if (callbackFailed.get()) throw IllegalStateException("Android ले Kala अडियो बफर स्वीकार गरेन")
+                if (!cancelled.get()) { check(total > 0L) { "Kala ले कुनै अडियो नमुना उत्पादन गरेन" }; callback.done(); terminalSent = true }
+                return
+            }
+            val tts = NepaliTtsEngine.get(voice)
             if (text.isBlank()) {
                 callback.start(tts.sampleRate(), AudioFormat.ENCODING_PCM_16BIT, 1)
                 if (!cancelled.get()) callback.done()

@@ -32,7 +32,7 @@ internal object NepaliTtsEngine {
     var selectedVoice: String
         get() = selectedVoiceValue
         set(value) {
-            if (value !in setOf(VOICE_CHITWAN, VOICE_GOOGLE)) return
+            if (value !in setOf(VOICE_CHITWAN, VOICE_GOOGLE, VOICE_KALA_BARSHA, VOICE_KALA_KALA)) return
             selectedVoiceValue = value
             context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 ?.edit()?.putString(KEY_SELECTED_VOICE, value)?.apply()
@@ -50,6 +50,8 @@ internal object NepaliTtsEngine {
 
     const val VOICE_CHITWAN = "chitwan"
     const val VOICE_GOOGLE = "google"
+    const val VOICE_KALA_BARSHA = "kala-barsha"
+    const val VOICE_KALA_KALA = "kala-kala"
     const val VOICE_SETO_BAGH = "seto-bagh"
 
     /** Seto Bagh has 18 speaker IDs, persisted independently of the model choice. */
@@ -67,7 +69,7 @@ internal object NepaliTtsEngine {
             context = appContext.applicationContext
             val preferences = context!!.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             selectedVoiceValue = preferences.getString(KEY_SELECTED_VOICE, VOICE_CHITWAN)
-                ?.takeIf { it == VOICE_CHITWAN || it == VOICE_GOOGLE }
+                ?.takeIf { it in setOf(VOICE_CHITWAN, VOICE_GOOGLE, VOICE_KALA_BARSHA, VOICE_KALA_KALA) }
                 ?: VOICE_CHITWAN
             googleSpeakerIdValue = preferences.getInt(KEY_GOOGLE_SPEAKER, 0).coerceIn(0, 17)
             setoBaghSpeakerIdValue = preferences.getInt(KEY_SETO_BAGH_SPEAKER, 0).coerceIn(0, 17)
@@ -92,6 +94,7 @@ internal object NepaliTtsEngine {
             VOICE_SETO_BAGH -> NepaliModelInstaller.isInstalled(
                 appContext, NepaliModelInstaller.SETO_BAGH
             )
+            VOICE_KALA_BARSHA, VOICE_KALA_KALA -> KalaModelInstaller.isInstalled(appContext)
             else -> false
         }
     }

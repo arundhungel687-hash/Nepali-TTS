@@ -28,9 +28,9 @@ internal object KalaModelInstaller {
     const val LEXICON_GIT_BLOB_SHA1 = "7409799507dbc890ab2c05f594a47059c18af9de"
 
     private const val REVISION = "90a66e818fbb4e19a8ba9b191da422a70e46a296"
-    private const val MODEL_FILE = "real_nepali_v02_kala.fp32.onnx"
-    private const val CONFIG_FILE = "config.json"
-    private const val LEXICON_FILE = "candidates_lexicon.tsv"
+    const val MODEL_FILE = "real_nepali_v02_kala.fp32.onnx"
+    const val CONFIG_FILE = "config.json"
+    const val LEXICON_FILE = "candidates_lexicon.tsv"
     private const val FRONTEND_REVISION = "b7395f282b74ee50ef24a93fa6a87778cf8f6226"
     private const val MARKER_FILE = ".verified_model_sha256"
     private const val MODEL_URL =

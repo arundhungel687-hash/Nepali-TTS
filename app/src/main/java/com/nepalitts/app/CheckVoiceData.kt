@@ -18,10 +18,13 @@ class CheckVoiceData : Activity() {
             File(base, NepaliModelInstaller.GOOGLE.id),
             NepaliModelInstaller.GOOGLE
         )
+        val kala = KalaModelInstaller.isInstalled(this)
         val available = arrayListOf<String>()
         val unavailable = arrayListOf<String>()
         if (chitwan) available.add("ne-NP-chitwan") else unavailable.add("ne-NP-chitwan")
         if (google) available.add("ne-NP-google") else unavailable.add("ne-NP-google")
+        if (kala) { available.add(NepaliVoiceNames.KALA_BARSHA); available.add(NepaliVoiceNames.KALA_KALA) }
+        else { unavailable.add(NepaliVoiceNames.KALA_BARSHA); unavailable.add(NepaliVoiceNames.KALA_KALA) }
         val result = Intent().apply {
             putStringArrayListExtra(TextToSpeech.Engine.EXTRA_AVAILABLE_VOICES, available)
             putStringArrayListExtra(TextToSpeech.Engine.EXTRA_UNAVAILABLE_VOICES, unavailable)
