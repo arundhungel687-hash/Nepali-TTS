@@ -24,19 +24,11 @@ class NepaliTtsService : TextToSpeechService() {
         runCatching { NepaliTtsEngine.initialize(applicationContext) }
             .onFailure { Log.e(TAG, "TTS preference initialization failed", it) }
 
-        // Kala is the selected route for this build. Warm its 77 MB ONNX
-        // session off the TTS service callback thread so opening the app and
-        // enumerating voices do not wait for native model construction.
-        if (NepaliTtsEngine.selectedVoice in setOf(
-                NepaliTtsEngine.VOICE_KALA_BARSHA,
-                NepaliTtsEngine.VOICE_KALA_KALA
-            ) && KalaModelInstaller.isInstalled(this)
-        ) {
-            Thread({
-                runCatching { KalaTtsRuntime.initialize(applicationContext) }
-                    .onFailure { Log.e(TAG, "Background Kala warm-up failed", it) }
-            }, "Kala-TTS-warmup").apply { isDaemon = true; start() }
-        }
+        // Do not load Kala's 77 MB ONNX session when Android merely creates
+        // the TTS service. Background model construction competes with the
+        // launcher and TalkBack for CPU/memory immediately after app startup.
+        // Kala is initialized lazily on the first actual synthesis request;
+        // this keeps opening the app and accessibility navigation responsive.
     }
 
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
