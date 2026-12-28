@@ -22,7 +22,21 @@ class NepaliTtsService : TextToSpeechService() {
     override fun onCreate() {
         super.onCreate()
         runCatching { NepaliTtsEngine.initialize(applicationContext) }
-            .onFailure { Log.e(TAG, "TTS runtime initialization failed", it) }
+            .onFailure { Log.e(TAG, "TTS preference initialization failed", it) }
+
+        // Kala is the selected route for this build. Warm its 77 MB ONNX
+        // session off the TTS service callback thread so opening the app and
+        // enumerating voices do not wait for native model construction.
+        if (NepaliTtsEngine.selectedVoice in setOf(
+                NepaliTtsEngine.VOICE_KALA_BARSHA,
+                NepaliTtsEngine.VOICE_KALA_KALA
+            ) && KalaModelInstaller.isInstalled(this)
+        ) {
+            Thread({
+                runCatching { KalaTtsRuntime.initialize(applicationContext) }
+                    .onFailure { Log.e(TAG, "Background Kala warm-up failed", it) }
+            }, "Kala-TTS-warmup").apply { isDaemon = true; start() }
+        }
     }
 
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
@@ -37,9 +51,12 @@ class NepaliTtsService : TextToSpeechService() {
         if (availability == TextToSpeech.LANG_NOT_SUPPORTED) return availability
         return try {
             NepaliTtsEngine.initialize(applicationContext)
-            if (resolveInstalledVoice() == null) return TextToSpeech.LANG_MISSING_DATA
-            if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_KALA_BARSHA || NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_KALA_KALA) KalaTtsRuntime.initialize(applicationContext)
-            else NepaliTtsEngine.get(NepaliTtsEngine.selectedVoice)
+            val selected = resolveInstalledVoice() ?: return TextToSpeech.LANG_MISSING_DATA
+            if (selected == NepaliTtsEngine.VOICE_KALA_BARSHA || selected == NepaliTtsEngine.VOICE_KALA_KALA) {
+                check(KalaModelInstaller.isInstalled(applicationContext)) { "Kala को मोडेल स्थापना भएको छैन" }
+            } else {
+                NepaliTtsEngine.get(selected)
+            }
             saveLoadDiagnostic("success", "मोडेल लोड सफल भयो")
             Log.i(TAG, "Nepali voice loaded: ${NepaliTtsEngine.selectedVoice}")
             availability
@@ -79,8 +96,11 @@ class NepaliTtsService : TextToSpeechService() {
                 saveLoadDiagnostic("failed", "आवाज स्थापना भएको छैन: $model")
                 return TextToSpeech.ERROR
             }
-            if (model == NepaliTtsEngine.VOICE_KALA_BARSHA || model == NepaliTtsEngine.VOICE_KALA_KALA) KalaTtsRuntime.initialize(applicationContext)
-            else NepaliTtsEngine.get(model)
+            if (model == NepaliTtsEngine.VOICE_KALA_BARSHA || model == NepaliTtsEngine.VOICE_KALA_KALA) {
+                check(KalaModelInstaller.isInstalled(applicationContext)) { "Kala को मोडेल स्थापना भएको छैन" }
+            } else {
+                NepaliTtsEngine.get(model)
+            }
             NepaliTtsEngine.selectedVoice = model
             saveLoadDiagnostic("success", "आवाज लोड सफल भयो: $voiceName")
             Log.i(TAG, "Nepali voice loaded by name: $voiceName")
