@@ -453,7 +453,28 @@ jobs:
           gradle --no-daemon --stacktrace :app:assembleDebug -Parm64Only=true
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/libsherpa-onnx-jni.so
+          unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/libsherpa-onnx-jni.so          if unzip -Z1 "$APK" | grep -Eq '^lib/(armeabi-v7a|x86_64)/'; then
+            echo "ARM64 APK unexpectedly contains other ABIs."
+            exit 1
+          fi
+          cp "$APK" app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nepali-TTS-APK-universal-${{ github.ref_name }}
+          path: app/build/outputs/apk/debug/app-universal-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload compact ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nepali-TTS-APK-arm64-v8a-${{ github.ref_name }}
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
           if unzip -Z1 "$APK" | grep -Eq '^lib/(armeabi-v7a|x86_64)/'; then
             echo "ARM64 APK unexpectedly contains other ABIs."
             exit 1

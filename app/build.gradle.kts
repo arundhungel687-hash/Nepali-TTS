@@ -23,21 +23,21 @@ android {
     }
 
     defaultConfig {
-        // Optional compact APK for modern ARM64 phones; default remains universal.
-        if (providers.gradleProperty("arm64Only").orNull == "true") {
-            ndk {
-                abiFilters.clear()
-                abiFilters += "arm64-v8a"
-            }
-        }
         applicationId = "com.nepalitts.app"
         minSdk = 23
         targetSdk = 35
         versionCode = 4
         versionName = "2.0.0-alpha02"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Default build includes all supported ABIs. CI may request a smaller
+        // ARM64-only APK without the later block re-adding other architectures.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters.clear()
+            if (providers.gradleProperty("arm64Only").orNull == "true") {
+                abiFilters += "arm64-v8a"
+            } else {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
         }
     }
 
