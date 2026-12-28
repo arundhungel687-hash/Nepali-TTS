@@ -43,6 +43,13 @@ internal object KalaModelInstaller {
     fun modelDirectory(context: Context): File =
         File(context.filesDir, "voices/$MODEL_ID")
 
+    // A valid install is immutable in app-private storage. Cache its expensive
+    // SHA-256/Git-blob verification for this process, keyed by file metadata.
+    // Android may call onGetVoices() repeatedly (including from TalkBack); doing
+    // a full 77 MB model hash on every query would cause avoidable UI delays.
+    @Volatile private var verifiedInstallKey: String? = null
+    private val verificationLock = Any()
+
     fun isInstalled(context: Context): Boolean {
         val directory = modelDirectory(context)
         val model = File(directory, MODEL_FILE)
@@ -50,14 +57,31 @@ internal object KalaModelInstaller {
         val marker = File(directory, MARKER_FILE)
         val lexicon = File(directory, LEXICON_FILE)
         return runCatching {
-            model.isFile &&
-                model.length() == MODEL_BYTES &&
-                config.isFile &&
-                marker.isFile &&
-                marker.readText().trim() == MODEL_SHA256 &&
-                sha256(model) == MODEL_SHA256 &&
-                validateConfigText(config.readText()) &&
-                isValidLexicon(lexicon)
+            if (!model.isFile || model.length() != MODEL_BYTES ||
+                !config.isFile || !marker.isFile || !lexicon.isFile ||
+                lexicon.length() != LEXICON_BYTES
+            ) return@runCatching false
+
+            val markerText = marker.readText().trim()
+            if (markerText != MODEL_SHA256) return@runCatching false
+            val key = listOf(
+                directory.absolutePath,
+                model.length(), model.lastModified(),
+                config.length(), config.lastModified(),
+                marker.length(), marker.lastModified(),
+                lexicon.length(), lexicon.lastModified(),
+                markerText
+            ).joinToString("|")
+
+            if (verifiedInstallKey == key) return@runCatching true
+            synchronized(verificationLock) {
+                if (verifiedInstallKey == key) return@synchronized true
+                val valid = sha256(model) == MODEL_SHA256 &&
+                    validateConfigText(config.readText()) &&
+                    isValidLexicon(lexicon)
+                verifiedInstallKey = if (valid) key else null
+                valid
+            }
         }.getOrDefault(false)
     }
 
