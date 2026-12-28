@@ -23,6 +23,13 @@ android {
     }
 
     defaultConfig {
+        // Optional compact APK for modern ARM64 phones; default remains universal.
+        if (providers.gradleProperty("arm64Only").orNull == "true") {
+            ndk {
+                abiFilters.clear()
+                abiFilters += "arm64-v8a"
+            }
+        }
         applicationId = "com.nepalitts.app"
         minSdk = 23
         targetSdk = 35
