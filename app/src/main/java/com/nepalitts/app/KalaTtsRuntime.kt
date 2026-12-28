@@ -34,16 +34,28 @@ internal object KalaTtsRuntime {
    .map { it.trim() }.filter { it.isNotEmpty() }
   check(sentences.isNotEmpty()) { "नेपाली पाठ खाली छ" }
   var total = 0L
-  for (sentence in sentences) {
+  for ((sentenceIndex, sentence) in sentences.withIndex()) {
    if (isCancelled()) break
    val encoded = KalaG2pPipeline.encode(sentence, activeLexicon, activeVocabulary)
-   val samples = activeRunner.synthesize(encoded.tokenIds.toLongArray(), speakerId)
+   // Very short edge fades remove abrupt waveform joins without changing the
+   // model's phonemes. A brief pause makes sentence boundaries easier to hear.
+   val samples = KalaAudioSmoother.fadeEdges(activeRunner.synthesize(encoded.tokenIds.toLongArray(), speakerId))
    var offset = 0
    while (offset < samples.size && !isCancelled()) {
     val end = minOf(offset + 8192, samples.size)
     if (!onSamples(samples.copyOfRange(offset, end))) return total
     total += (end - offset).toLong()
     offset = end
+   }
+   if (sentenceIndex < sentences.lastIndex && !isCancelled()) {
+    val pause = KalaAudioSmoother.sentencePause()
+    var pauseOffset = 0
+    while (pauseOffset < pause.size && !isCancelled()) {
+     val end = minOf(pauseOffset + 8192, pause.size)
+     if (!onSamples(pause.copyOfRange(pauseOffset, end))) return total
+     total += (end - pauseOffset).toLong()
+     pauseOffset = end
+    }
    }
   }
   return total
