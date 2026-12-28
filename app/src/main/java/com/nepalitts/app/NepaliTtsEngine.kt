@@ -74,6 +74,11 @@ internal object NepaliTtsEngine {
             googleSpeakerIdValue = preferences.getInt(KEY_GOOGLE_SPEAKER, 0).coerceIn(0, 17)
             setoBaghSpeakerIdValue = preferences.getInt(KEY_SETO_BAGH_SPEAKER, 0).coerceIn(0, 17)
         }
+    }
+
+    /** Load the native Piper frontend only when a Piper voice actually needs it. */
+    private fun ensurePhonemizerReady() = synchronized(lock) {
+        check(context != null) { "Nepali TTS engine preferences are not initialized" }
         if (!phonemizerReady) {
             piperPhonemizeInitialize(context!!)
             phonemizerReady = true
@@ -130,6 +135,7 @@ internal object NepaliTtsEngine {
     }
 
     fun phonemes(engine: OfflineTts, text: String): Array<IntArray> {
+        ensurePhonemizerReady()
         // Piper's model locale is ne_NP, but its eSpeak phonemizer voice key
         // is the language family code "ne" (from the model JSON: espeak.voice).
         val language = "ne"
