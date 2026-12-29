@@ -177,7 +177,7 @@ class NepaliTtsService : TextToSpeechService() {
                 val total = KalaTtsRuntime.synthesize(applicationContext, text, speakerId,
                     isCancelled = { cancelled.get() || callbackFailed.get() }) { samples ->
                     if (cancelled.get() || callbackFailed.get()) false else {
-                        val bytes = Pcm16Encoder.convert(samples, volume = volume, gain = 1.8f)
+                        val bytes = Pcm16Encoder.convert(samples, volume = volume, gain = 2.0f)
                         var offset = 0
                         while (offset < bytes.size && !cancelled.get() && !callbackFailed.get()) {
                             val count = minOf(maxBytes, bytes.size - offset)
