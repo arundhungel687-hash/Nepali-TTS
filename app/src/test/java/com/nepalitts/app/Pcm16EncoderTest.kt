@@ -21,11 +21,12 @@ class Pcm16EncoderTest {
     }
 
     @Test
-    fun clipsSamplesOutsideNormalizedRange() {
-        assertArrayEquals(
-            Pcm16Encoder.convert(floatArrayOf(1f, -1f)),
-            Pcm16Encoder.convert(floatArrayOf(3f, -3f))
-        )
+    fun smoothlyLimitsSamplesOutsideNormalizedRange() {
+        val output = Pcm16Encoder.convert(floatArrayOf(3f, -3f))
+        val positive = decodeSample(output, 0)
+        val negative = decodeSample(output, 1)
+        assertTrue(positive > 0.99f && positive <= 1.0f)
+        assertTrue(negative < -0.99f && negative >= -1.0f)
     }
 
     @Test
