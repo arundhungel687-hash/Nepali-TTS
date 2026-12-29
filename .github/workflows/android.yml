@@ -1,5 +1,7 @@
 name: Build Nepali TTS APK
 
+# Push builds validate G2P normalization and generate both APK variants.
+
 on:
   push:
     branches:
