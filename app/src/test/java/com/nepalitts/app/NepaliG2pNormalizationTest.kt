@@ -6,35 +6,35 @@ import org.junit.Test
 
 class NepaliG2pNormalizationTest {
     @Test
-    fun decomposedDevanagariMatchesNfcLexiconEntry() {
-        // U+0915 + U+093C is canonically equivalent to U+0958.
-        val decomposed = "\u0915\u093c"
-        val composed = "\u0958"
-        val lexicon = mapOf(composed to listOf("k", "aa"))
+    fun canonicallyEquivalentDevanagariMatchesNfcLexiconEntry() {
+        // U+0958 is canonically decomposed by NFC to U+0915 + U+093C.
+        val nfcForm = "\u0915\u093c"
+        val precomposedForm = "\u0958"
+        val lexicon = mapOf(nfcForm to listOf("k", "aa"))
 
-        val expected = NepaliG2pFrontend.phonemizeWord(composed, lexicon)
-        val actual = NepaliG2pFrontend.phonemizeWord(decomposed, lexicon)
+        val expected = NepaliG2pFrontend.phonemizeWord(nfcForm, lexicon)
+        val actual = NepaliG2pFrontend.phonemizeWord(precomposedForm, lexicon)
 
         assertEquals(expected, actual)
         assertEquals(NepaliG2pFrontend.Source.LEXICON, actual.source)
-        assertEquals(composed, actual.text)
+        assertEquals(nfcForm, actual.text)
     }
 
     @Test
     fun textNormalizationKeepsWordsAndPhonesConsistent() {
-        val decomposed = "यो \u0915\u093c हो"
-        val composed = "यो \u0958 हो"
+        val precomposed = "यो \u0958 हो"
+        val nfcForm = "यो \u0915\u093c हो"
         val lexicon = mapOf(
             "यो" to listOf("y", "o"),
-            "\u0958" to listOf("k", "aa"),
+            "\u0915\u093c" to listOf("k", "aa"),
             "हो" to listOf("h", "o")
         )
 
-        val actual = NepaliG2pFrontend.phonemizeText(decomposed, lexicon)
-        val expected = NepaliG2pFrontend.phonemizeText(composed, lexicon)
+        val actual = NepaliG2pFrontend.phonemizeText(precomposed, lexicon)
+        val expected = NepaliG2pFrontend.phonemizeText(nfcForm, lexicon)
 
         assertEquals(expected, actual)
-        assertEquals(listOf("यो", "\u0958", "हो"), actual.map { it.text })
+        assertEquals(listOf("यो", "\u0915\u093c", "हो"), actual.map { it.text })
         assertTrue(actual.all { it.phones.isNotEmpty() })
     }
 }
