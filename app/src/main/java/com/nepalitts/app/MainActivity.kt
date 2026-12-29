@@ -34,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingEngineAnnouncement: String? = null
     // Prevent two large model downloads from writing to the same voice folder.
     private val modelInstallInProgress = AtomicBoolean(false)
+    private val kalaWarmupScheduled = AtomicBoolean(false)
     // Keep TalkBack informed of meaningful download milestones without speaking every 1% update.
     private var lastAnnouncedDownloadPercent = -10
     private var speechVolume = 1.0f
@@ -299,6 +300,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
+        // Let the first screen and TalkBack settle before loading the large ONNX
+        // graph. The worker runs at background priority and warms both voices.
+        scheduleKalaWarmup()
     }
 
     // Quick accessible stop shortcut: press the phone's Volume Down key while speech is playing.
@@ -357,13 +361,48 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun scheduleKalaWarmup() {
+        if (!kalaWarmupScheduled.compareAndSet(false, true)) return
+        android.os.Handler(mainLooper).postDelayed({
+            if (isFinishing || isDestroyed) {
+                kalaWarmupScheduled.set(false)
+                return@postDelayed
+            }
+            if (!KalaModelInstaller.isInstalled(applicationContext)) {
+                kalaWarmupScheduled.set(false)
+                return@postDelayed
+            }
+            val selected = NepaliTtsEngine.selectedVoice
+            if (selected != NepaliTtsEngine.VOICE_KALA_BARSHA &&
+                selected != NepaliTtsEngine.VOICE_KALA_KALA
+            ) {
+                kalaWarmupScheduled.set(false)
+                return@postDelayed
+            }
+            Thread({
+                try {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    KalaTtsRuntime.prewarm(applicationContext)
+                    android.util.Log.i("NepaliTTS", "Kala background warm-up completed")
+                } catch (error: Throwable) {
+                    kalaWarmupScheduled.set(false)
+                    android.util.Log.w("NepaliTTS", "Kala background warm-up failed", error)
+                }
+            }, "Kala-TTS-prewarm").start()
+        }, 1800L)
+    }
+
     private fun installKalaModel() {
         if (!modelInstallInProgress.compareAndSet(false, true)) { announce("अर्को नेपाली आवाज स्थापना हुँदैछ। कृपया त्यो पूरा भएपछि मात्र फेरि प्रयास गर्नुहोस्।"); return }
         announce("Kala का दुई नेपाली आवाज स्थापना सुरु हुँदैछ। मोडेल र शब्दकोश डाउनलोड हुँदैछन्।")
         Thread {
             try {
                 KalaModelInstaller.install(this) { message -> runOnUiThread { showStatus(message); status.announceForAccessibility(message) } }
-                runOnUiThread { NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA; restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ चयन गरिएको छ।") }
+                runOnUiThread {
+                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA
+                    restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ चयन गरिएको छ।")
+                    scheduleKalaWarmup()
+                }
             } catch (error: Throwable) {
                 runOnUiThread { announce("Kala आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि")) }
             } finally { modelInstallInProgress.set(false) }
