@@ -1,8 +1,12 @@
 package com.nepalitts.app
 
+import kotlin.math.abs
+import kotlin.math.tanh
+
 /**
- * Converts Sherpa's normalized float audio into Android's little-endian PCM16.
- * Optional gain raises quiet model output; a soft limiter reduces harsh clipping.
+ * Converts float audio into Android little-endian PCM16.
+ * Preserve the model waveform linearly below the peak ceiling; only rare peaks
+ * enter the smooth limiter, avoiding the always-on compression of quiet speech.
  */
 internal object Pcm16Encoder {
     fun convert(samples: FloatArray, volume: Float = 1f, gain: Float = 1f): ByteArray {
@@ -12,13 +16,14 @@ internal object Pcm16Encoder {
         val bytes = ByteArray(samples.size * 2)
         for (index in samples.indices) {
             val sample = samples[index]
-            // Treat non-finite model output as silence instead of allowing NaN
-            // or infinity to leak into the PCM stream.
             val finiteSample = if (sample.isFinite()) sample else 0f
             val amplified = finiteSample * safeGain
-            // Gentle saturation: boost quieter speech while limiting peaks.
-            val limiterStrength = 0.35f * (safeGain - 1f)
-            val limited = amplified / (1f + limiterStrength * kotlin.math.abs(amplified))
+            val magnitude = abs(amplified)
+            // Do not compress ordinary speech. Smoothly catch only peaks above -0.7 dBFS.
+            val limited = if (magnitude <= 0.92f) amplified else {
+                val softPeak = 0.92f + 0.08f * tanh(((magnitude - 0.92f) / 0.08f).toDouble()).toFloat()
+                if (amplified < 0f) -softPeak else softPeak
+            }
             val value = (limited * safeVolume).coerceIn(-1f, 1f)
                 .let { (it * 32767f).toInt() }
             bytes[index * 2] = value.toByte()
