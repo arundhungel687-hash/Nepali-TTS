@@ -66,7 +66,7 @@ internal object NepaliG2pFrontend {
 
         // Tier 3: complete deterministic rule fallback.
         return WordResult(
-            text = word,
+            text = normalizedWord,
             phones = NepaliClearStandardProfile.rewritePhones(rulePhones(normalizedWord, lexicon)),
             source = Source.RULE_G2P
         )
