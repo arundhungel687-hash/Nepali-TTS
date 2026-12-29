@@ -22,8 +22,8 @@ class NepaliG2pNormalizationTest {
 
     @Test
     fun ruleFallbackReturnsNormalizedWordSpelling() {
-        val result = NepaliG2pFrontend.phonemizeWord("\\u0958", emptyMap())
-        assertEquals("\\u0915\\u093c", result.text)
+        val result = NepaliG2pFrontend.phonemizeWord("\u0958", emptyMap())
+        assertEquals("\u0915\u093c", result.text)
         assertEquals(NepaliG2pFrontend.Source.RULE_G2P, result.source)
         assertTrue(result.phones.isNotEmpty())
     }
