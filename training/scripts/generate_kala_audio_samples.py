@@ -80,7 +80,12 @@ def main() -> None:
     words.add_argument("--word", help="One word (backward-compatible single-word mode)")
     words.add_argument("--words", nargs="+", help="Words to join with short pauses for listening")
     parser.add_argument("--speaker-ids", type=int, nargs="+", default=[1, 2])
+    parser.add_argument("--noise-scale", type=float, default=0.50)
+    parser.add_argument("--length-scale", type=float, default=1.0)
+    parser.add_argument("--noise-scale-w", type=float, default=0.8)
     args = parser.parse_args()
+    if args.noise_scale < 0 or args.length_scale <= 0 or args.noise_scale_w < 0:
+        raise ValueError("Kala inference scales must be non-negative and length-scale positive")
 
     selected_words = args.words or ([args.word] if args.word else ["चार"])
     if not selected_words or any(not word.strip() for word in selected_words):
@@ -118,7 +123,7 @@ def main() -> None:
                 {
                     "input": np.asarray([token_ids], dtype=np.int64),
                     "input_lengths": np.asarray([len(token_ids)], dtype=np.int64),
-                    "scales": np.asarray([0.667, 1.0, 0.8], dtype=np.float32),
+                    "scales": np.asarray([args.noise_scale, args.length_scale, args.noise_scale_w], dtype=np.float32),
                     "sid": np.asarray([speaker_id], dtype=np.int64),
                 },
             )
@@ -143,6 +148,11 @@ def main() -> None:
         "texts": selected_words,
         "words": encoded_words,
         "speaker_ids": args.speaker_ids,
+        "inference_scales": {
+            "noise_scale": args.noise_scale,
+            "length_scale": args.length_scale,
+            "noise_scale_w": args.noise_scale_w,
+        },
         "samples": reports,
         "note": "Speaker IDs are checkpoint IDs; no gender or subjective quality is inferred.",
     }
