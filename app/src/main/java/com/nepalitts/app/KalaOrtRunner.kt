@@ -38,11 +38,15 @@ internal class KalaOrtRunner(modelPath: String) : AutoCloseable {
         }
     }
 
-    /** Run one already-tokenized sentence and return mono float PCM at 22.05 kHz. */
+    /**
+     * Run one already-tokenized sentence and return mono float PCM at 22.05 kHz.
+     * A slightly lower latent-noise scale than the checkpoint default is used
+     * to reduce breathy/grainy variation while retaining the trained voice.
+     */
     fun synthesize(
         tokenIds: LongArray,
         speakerId: Long,
-        noiseScale: Float = 0.667f,
+        noiseScale: Float = 0.50f,
         lengthScale: Float = 1.0f,
         noiseW: Float = 0.8f
     ): FloatArray {
