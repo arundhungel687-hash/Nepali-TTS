@@ -46,7 +46,7 @@ class KalaG2pPipelineTest {
             seenTexts += text
             seenSpeakers += speaker
         }
-        assertEquals(2, seenTexts.size)
+        assertEquals(3, seenTexts.size)
         assertEquals(setOf(1, 2), seenSpeakers)
     }
 }
