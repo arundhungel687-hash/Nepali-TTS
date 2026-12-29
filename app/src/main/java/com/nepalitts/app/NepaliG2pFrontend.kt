@@ -1,5 +1,7 @@
 package com.nepalitts.app
 
+import java.text.Normalizer
+
 /**
  * Isolated Nepali grapheme-to-phoneme pipeline ported from the pinned
  * Ampixa frontend. This is a testable candidate only: production TTS
@@ -22,7 +24,9 @@ internal object NepaliG2pFrontend {
         lexicon: Map<String, List<String>>,
         normalizeNumbers: Boolean = true
     ): List<WordResult> {
-        val normalized = if (normalizeNumbers) NepaliNumberNormalizer.normalize(text) else text
+        val numberNormalized = if (normalizeNumbers) NepaliNumberNormalizer.normalize(text) else text
+        // Normalize canonical Devanagari spellings to match the NFC lexicon.
+        val normalized = Normalizer.normalize(numberNormalized, Normalizer.Form.NFC)
         return wordPattern.findAll(normalized).map { match ->
             phonemizeWord(match.value, lexicon)
         }.toList()
@@ -32,19 +36,20 @@ internal object NepaliG2pFrontend {
         word: String,
         lexicon: Map<String, List<String>>
     ): WordResult {
+        val normalizedWord = Normalizer.normalize(word, Normalizer.Form.NFC)
         // Tier 1: exact lexicon match always wins.
-        val exact = lexicon[word]
+        val exact = lexicon[normalizedWord]
         if (exact != null) {
             val phones = NepaliAksharaParser.applyAnusvaraToPhoneList(exact)
             return WordResult(
-                text = word,
+                text = normalizedWord,
                 phones = NepaliClearStandardProfile.rewritePhones(phones),
                 source = Source.LEXICON
             )
         }
 
         // Tier 2: longest known case suffix with a lexicon-backed root.
-        val suffixMatch = NepaliAksharaParser.findLexiconSuffixMatch(word, lexicon)
+        val suffixMatch = NepaliAksharaParser.findLexiconSuffixMatch(normalizedWord, lexicon)
         if (suffixMatch != null) {
             val (root, suffix) = suffixMatch
             val suffixPhones = rulePhones(suffix, lexicon)
@@ -62,7 +67,7 @@ internal object NepaliG2pFrontend {
         // Tier 3: complete deterministic rule fallback.
         return WordResult(
             text = word,
-            phones = NepaliClearStandardProfile.rewritePhones(rulePhones(word, lexicon)),
+            phones = NepaliClearStandardProfile.rewritePhones(rulePhones(normalizedWord, lexicon)),
             source = Source.RULE_G2P
         )
     }
