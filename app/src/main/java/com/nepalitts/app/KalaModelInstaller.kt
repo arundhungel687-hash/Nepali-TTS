@@ -43,10 +43,12 @@ internal object KalaModelInstaller {
     fun modelDirectory(context: Context): File =
         File(context.filesDir, "voices/$MODEL_ID")
 
-    // A valid install is immutable in app-private storage. Cache its expensive
-    // SHA-256/Git-blob verification for this process, keyed by file metadata.
-    // Android may call onGetVoices() repeatedly (including from TalkBack); doing
-    // a full 77 MB model hash on every query would cause avoidable UI delays.
+    // The installer writes this marker only after checking the model SHA-256,
+    // config and lexicon, then atomically renames the verified directory into
+    // app-private storage. Android may query onGetVoices() during TalkBack startup;
+    // never re-hash 77 MB or re-parse 7 MB of lexicon on that latency-sensitive path.
+    // File sizes + the install marker are a cheap startup check. Full cryptographic
+    // verification is still performed before the marker is written during install.
     @Volatile private var verifiedInstallKey: String? = null
     private val verificationLock = Any()
 
@@ -76,9 +78,9 @@ internal object KalaModelInstaller {
             if (verifiedInstallKey == key) return@runCatching true
             synchronized(verificationLock) {
                 if (verifiedInstallKey == key) return@synchronized true
-                val valid = sha256(model) == MODEL_SHA256 &&
-                    validateConfigText(config.readText()) &&
-                    isValidLexicon(lexicon)
+                // The atomic marker certifies that expensive checks already passed
+                // at install time. Only the small config is revalidated on cold start.
+                val valid = validateConfigText(config.readText())
                 verifiedInstallKey = if (valid) key else null
                 valid
             }
