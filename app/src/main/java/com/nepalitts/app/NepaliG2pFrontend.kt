@@ -58,7 +58,7 @@ internal object NepaliG2pFrontend {
                 suffixPhones
             )
             return WordResult(
-                text = word,
+                text = normalizedWord,
                 phones = NepaliClearStandardProfile.rewritePhones(combined),
                 source = Source.SUFFIX_STRIP
             )
