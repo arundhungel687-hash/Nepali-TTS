@@ -62,4 +62,34 @@ class Pcm16EncoderTest {
         )
     }
 
+    private fun decodeSample(bytes: ByteArray, index: Int = 0): Float {
+        val raw = ((bytes[index * 2 + 1].toInt() shl 8) or
+            (bytes[index * 2].toInt() and 0xff)).toShort().toInt()
+        return raw / 32767f
+    }
+
+    @Test
+    fun ordinarySpeechUsesLinearGainWithoutAlwaysOnCompression() {
+        val output = Pcm16Encoder.convert(floatArrayOf(0.1f, -0.1f), gain = 2.0f)
+        assertEquals(0.2f, decodeSample(output, 0), 0.0001f)
+        assertEquals(-0.2f, decodeSample(output, 1), 0.0001f)
+    }
+
+    @Test
+    fun onlyLargePeaksEnterSmoothLimiter() {
+        val output = Pcm16Encoder.convert(floatArrayOf(0.8f, -0.8f), gain = 2.0f)
+        val positive = decodeSample(output, 0)
+        val negative = decodeSample(output, 1)
+        assertTrue(positive > 0.92f && positive <= 1.0f)
+        assertTrue(negative < -0.92f && negative >= -1.0f)
+        assertEquals(positive, -negative, 0.0001f)
+    }
+
+    @Test
+    fun volumeIsAppliedAfterPeakControl() {
+        val full = Pcm16Encoder.convert(floatArrayOf(0.2f), volume = 1f, gain = 2f)
+        val half = Pcm16Encoder.convert(floatArrayOf(0.2f), volume = 0.5f, gain = 2f)
+        assertEquals(decodeSample(full) * 0.5f, decodeSample(half), 0.0001f)
+    }
+
 }
