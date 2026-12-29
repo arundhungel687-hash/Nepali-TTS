@@ -28,7 +28,7 @@ class KalaG2pPipelineTest {
         val fixtures = fixtureStream!!.bufferedReader(Charsets.UTF_8).use {
             JsonParser.parseReader(it).asJsonArray
         }
-        assertEquals("Expected two real Nepali sentence fixtures × two speakers", 4, fixtures.size())
+        assertEquals("Expected three real Nepali sentence fixtures × two speakers", 6, fixtures.size())
 
         val seenTexts = mutableSetOf<String>()
         val seenSpeakers = mutableSetOf<Int>()
