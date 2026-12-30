@@ -9,6 +9,7 @@ on:
       - nepali-tts-v2
       - seto-bagh-model-prototype
       - nepali-voice-quality-v2
+      - kala-v04-integration-test
   workflow_dispatch:
 
 # Keep only the newest build for this branch; repeated commits must not
@@ -83,13 +84,13 @@ jobs:
           python3 -m unittest discover -s training/tests -p 'test_*.py' -v
           mkdir -p "$RUNNER_TEMP/kala"
           curl --fail --location --retry 3 \
-            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/config.json" \
+            "https://huggingface.co/ampixa/kalaTTS/resolve/122b8a18de9ca931fb3304a1e36477d3c0d607c9/config.json" \
             --output "$RUNNER_TEMP/kala/config.json"
           mkdir -p app/src/test/resources
           cp "$RUNNER_TEMP/kala/config.json" app/src/test/resources/kala-config.json
           python3 training/scripts/generate_piper_tokens.py \
             "$RUNNER_TEMP/kala/config.json" "$RUNNER_TEMP/kala/tokens.txt" \
-            --expect-entries 106 --expect-num-symbols 173 --expect-max-id 105
+            --expect-entries 118 --expect-num-symbols 173 --expect-max-id 117
           echo "Pinned Kala config converted and its published token inventory checked."
 
       - name: Set up Python for ONNX inspection
@@ -125,9 +126,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kala"
           MODEL="$RUNNER_TEMP/kala/kala.onnx"
           curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
-            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx" \
+            "https://huggingface.co/ampixa/kalaTTS/resolve/122b8a18de9ca931fb3304a1e36477d3c0d607c9/real_nepali_v04.sid_prosody.fp32.onnx" \
             --output "$MODEL"
-          echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
+          echo "5d626c9d7ba850b9943e988f4db2575037290049f3ed5628efa45fd9d2762bfb  $MODEL" | sha256sum --check -
           test "$(stat -c '%s' "$MODEL")" = "77746361"
           python3 -m pip install --disable-pip-version-check onnx==1.17.0
           python3 - "$MODEL" "$RUNNER_TEMP/kala/kala-onnx-graph.json" <<'PY'
@@ -226,9 +227,9 @@ jobs:
           mkdir -p kala-poc/src/androidTest/assets
           MODEL="kala-poc/src/androidTest/assets/kala.onnx"
           curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
-            "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/90a66e818fbb4e19a8ba9b191da422a70e46a296/real_nepali_v02_kala.fp32.onnx" \
+            "https://huggingface.co/ampixa/kalaTTS/resolve/122b8a18de9ca931fb3304a1e36477d3c0d607c9/real_nepali_v04.sid_prosody.fp32.onnx" \
             --output "$MODEL"
-          echo "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd  $MODEL" | sha256sum --check -
+          echo "5d626c9d7ba850b9943e988f4db2575037290049f3ed5628efa45fd9d2762bfb  $MODEL" | sha256sum --check -
 
       - name: Generate real Nepali token IDs for Kala Android smoke test
         shell: bash
