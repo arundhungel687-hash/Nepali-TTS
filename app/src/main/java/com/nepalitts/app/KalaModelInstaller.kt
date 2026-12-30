@@ -20,23 +20,23 @@ import java.security.MessageDigest
  * must pass their own tests first.
  */
 internal object KalaModelInstaller {
-    const val MODEL_ID = "kala-v0.2"
+    const val MODEL_ID = "kala-v0.4"
     const val SAMPLE_RATE = 22050
     const val MODEL_BYTES = 77746361L
-    const val MODEL_SHA256 = "ab85d482a61d9d76dad79b492f5ef3985698b24735497fe9646cd7a0c4b75ffd"
+    const val MODEL_SHA256 = "5d626c9d7ba850b9943e988f4db2575037290049f3ed5628efa45fd9d2762bfb"
     const val LEXICON_BYTES = 7040134L
     const val LEXICON_GIT_BLOB_SHA1 = "7409799507dbc890ab2c05f594a47059c18af9de"
 
-    private const val REVISION = "90a66e818fbb4e19a8ba9b191da422a70e46a296"
-    const val MODEL_FILE = "real_nepali_v02_kala.fp32.onnx"
+    private const val REVISION = "122b8a18de9ca931fb3304a1e36477d3c0d607c9"
+    const val MODEL_FILE = "real_nepali_v04.sid_prosody.fp32.onnx"
     const val CONFIG_FILE = "config.json"
     const val LEXICON_FILE = "candidates_lexicon.tsv"
     private const val FRONTEND_REVISION = "b7395f282b74ee50ef24a93fa6a87778cf8f6226"
     private const val MARKER_FILE = ".verified_model_sha256"
     private const val MODEL_URL =
-        "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$MODEL_FILE"
+        "https://huggingface.co/ampixa/kalaTTS/resolve/$REVISION/$MODEL_FILE"
     private const val CONFIG_URL =
-        "https://huggingface.co/ampixa/real-nepali-v0.2-kala/resolve/$REVISION/$CONFIG_FILE"
+        "https://huggingface.co/ampixa/kalaTTS/resolve/$REVISION/$CONFIG_FILE"
     private const val LEXICON_URL =
         "https://raw.githubusercontent.com/Ampixa/nepa-newa-text-frontend/$FRONTEND_REVISION/data/frontend/$LEXICON_FILE"
 
