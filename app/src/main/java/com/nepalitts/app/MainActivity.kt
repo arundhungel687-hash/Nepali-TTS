@@ -300,8 +300,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
-        // Let the first screen and TalkBack settle before loading the large ONNX
-        // graph. The worker runs at background priority and warms both voices.
+        // Warm only the selected speaker in the background; this avoids spending
+        // the first-playback window running an unnecessary second-speaker inference.
         scheduleKalaWarmup()
     }
 
@@ -373,23 +373,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 return@postDelayed
             }
             val selected = NepaliTtsEngine.selectedVoice
-            if (selected != NepaliTtsEngine.VOICE_KALA_BARSHA &&
-                selected != NepaliTtsEngine.VOICE_KALA_KALA
-            ) {
-                kalaWarmupScheduled.set(false)
-                return@postDelayed
+            val speakerId = when (selected) {
+                NepaliTtsEngine.VOICE_KALA_BARSHA -> 1L
+                NepaliTtsEngine.VOICE_KALA_KALA -> 2L
+                else -> {
+                    kalaWarmupScheduled.set(false)
+                    return@postDelayed
+                }
             }
             Thread({
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    KalaTtsRuntime.prewarm(applicationContext)
-                    android.util.Log.i("NepaliTTS", "Kala background warm-up completed")
+                    val startedAt = android.os.SystemClock.elapsedRealtime()
+                    KalaTtsRuntime.prewarm(applicationContext, speakerId)
+                    android.util.Log.i(
+                        "NepaliTTS",
+                        "Kala speaker $speakerId background warm-up completed in " +
+                            (android.os.SystemClock.elapsedRealtime() - startedAt) + " ms"
+                    )
                 } catch (error: Throwable) {
                     kalaWarmupScheduled.set(false)
                     android.util.Log.w("NepaliTTS", "Kala background warm-up failed", error)
                 }
             }, "Kala-TTS-prewarm").start()
-        }, 1800L)
+        }, 650L)
     }
 
     private fun installKalaModel() {
