@@ -391,6 +391,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         "Kala speaker $speakerId background warm-up completed in " +
                             (android.os.SystemClock.elapsedRealtime() - startedAt) + " ms"
                     )
+                    kalaWarmupScheduled.set(false)
                 } catch (error: Throwable) {
                     kalaWarmupScheduled.set(false)
                     android.util.Log.w("NepaliTTS", "Kala background warm-up failed", error)
@@ -405,10 +406,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         Thread {
             try {
                 KalaModelInstaller.install(this) { message -> runOnUiThread { showStatus(message); status.announceForAccessibility(message) } }
+                // Do not announce installation complete until the selected voice has
+                // loaded the ONNX session and completed its first inference. This
+                // prevents the user's first real sentence from waiting behind warm-up.
+                NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA
+                val warmupStartedAt = android.os.SystemClock.elapsedRealtime()
+                KalaTtsRuntime.prewarm(applicationContext, 1L)
+                android.util.Log.i(
+                    "NepaliTTS",
+                    "Kala speaker 1 install warm-up completed in " +
+                        (android.os.SystemClock.elapsedRealtime() - warmupStartedAt) + " ms"
+                )
                 runOnUiThread {
-                    NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA
-                    restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ चयन गरिएको छ।")
-                    scheduleKalaWarmup()
+                    restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ तयार छ।")
                 }
             } catch (error: Throwable) {
                 runOnUiThread { announce("Kala आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि")) }
@@ -418,8 +428,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun selectKalaVoice(model: String, announcement: String) {
         if (!KalaModelInstaller.isInstalled(this)) { announce("पहिले Kala का दुई आवाज स्थापना गर्नुहोस्।"); return }
+        val speakerId = when (model) {
+            NepaliTtsEngine.VOICE_KALA_BARSHA -> 1L
+            NepaliTtsEngine.VOICE_KALA_KALA -> 2L
+            else -> { announce("चयन गरिएको Kala आवाज उपलब्ध छैन।"); return }
+        }
         NepaliTtsEngine.selectedVoice = model
-        restartNepaliEngine(announcement + " इन्जिन तयार भएपछि नमुना पाठ सुन्नुहोस्।")
+        announce("चयन गरिएको Kala आवाज तयार हुँदैछ। कृपया केही क्षण पर्खनुहोस्।")
+        Thread({
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                KalaTtsRuntime.prewarm(applicationContext, speakerId)
+                runOnUiThread { restartNepaliEngine(announcement + " अब पहिलो पढाइका लागि आवाज तयार छ।") }
+            } catch (error: Throwable) {
+                android.util.Log.w("NepaliTTS", "Selected Kala speaker warm-up failed", error)
+                runOnUiThread { restartNepaliEngine(announcement + " आवाज पहिलो पढाइमा तयार हुनेछ।") }
+            }
+        }, "Kala-voice-select-prewarm").start()
     }
 
     private fun restartNepaliEngine(announcement: String) {
