@@ -1,12 +1,10 @@
 package com.nepalitts.app
 
 /**
- * Exact Kotlin text -> Ampixa G2P -> Kala token-ID adapter.
+ * Text -> pinned Nepali G2P -> Kala v0.4 token IDs.
  *
- * Sentence splitting and Android audio delivery are deliberately left to the
- * service layer. This class mirrors the pinned Python smoke-input generator:
- * normalize the text, resolve every Nepali word through the approved frontend,
- * discard word-boundary markers, then add the checkpoint BOS/EOS IDs.
+ * Kala v0.4 has dedicated punctuation tokens. Preserve commas, danda,
+ * periods, questions and exclamations rather than silently dropping them.
  */
 internal object KalaG2pPipeline {
     data class EncodedText(
@@ -15,27 +13,58 @@ internal object KalaG2pPipeline {
         val tokenIds: List<Long>
     )
 
+    private val punctuationTokens = mapOf(
+        "," to "<comma>",
+        "،" to "<comma>",
+        "।" to "<period>",
+        "." to "<period>",
+        "?" to "<question>",
+        "!" to "<exclaim>"
+    )
+
     fun encode(
         text: String,
         lexicon: Map<String, List<String>>,
         vocabulary: KalaTokenEncoder.Vocabulary
     ): EncodedText {
         require(text.isNotBlank()) { "नेपाली पाठ खाली छ" }
-        val words = NepaliG2pFrontend.phonemizeText(text, lexicon)
-        require(words.isNotEmpty()) { "नेपाली पाठबाट कुनै शब्द पहिचान भएन" }
 
-        val phones = words.flatMap { it.phones }
-            .filterNot { it == "." || it == "|" }
-        require(phones.isNotEmpty()) { "नेपाली पाठबाट कुनै ध्वनि पहिचान भएन" }
+        val words = mutableListOf<String>()
+        val tokens = mutableListOf<String>()
+        val chunks = Regex("([,،।.!?])").split(text)
+        val punctuation = Regex("([,،।.!?])").findAll(text).map { it.value }.toList()
+
+        for (index in chunks.indices) {
+            val chunk = chunks[index]
+            if (chunk.isNotBlank()) {
+                val spokenWords = NepaliG2pFrontend.phonemizeText(chunk, lexicon)
+                words += spokenWords.map { it.text }
+                tokens += spokenWords.flatMap { it.phones }
+                    .filterNot { it == "." || it == "|" }
+            }
+            if (index < punctuation.size) {
+                val token = punctuationTokens[punctuation[index]]
+                    ?: error("असमर्थित विरामचिह्न: ${punctuation[index]}")
+                // Fail early if a mismatched/old checkpoint is accidentally installed.
+                require(vocabulary.phonemeIdMap.containsKey(token)) {
+                    "Kala v0.4 token तालिकामा '$token' उपलब्ध छैन"
+                }
+                tokens += token
+            }
+        }
+
+        require(words.isNotEmpty()) { "नेपाली पाठबाट कुनै शब्द पहिचान भएन" }
+        val spokenTokens = tokens.filterNot { it == "." || it == "|" }
+        require(spokenTokens.isNotEmpty()) { "नेपाली पाठबाट कुनै ध्वनि पहिचान भएन" }
 
         val tokenIds = KalaTokenEncoder.encode(
-            phones,
+            spokenTokens,
             vocabulary.phonemeIdMap,
             vocabulary.numSymbols
         )
         return EncodedText(
-            words = words.map { it.text },
-            phones = phones,
+            words = words,
+            phones = spokenTokens,
             tokenIds = tokenIds
         )
     }
