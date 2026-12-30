@@ -9,7 +9,7 @@ internal object KalaTtsRuntime {
  @Volatile private var runner: KalaOrtRunner? = null
  @Volatile private var lexicon: Map<String, List<String>>? = null
  @Volatile private var vocabulary: KalaTokenEncoder.Vocabulary? = null
- @Volatile private var prewarmed = false
+ private val prewarmedSpeakers = mutableSetOf<Long>()
 
  fun initialize(context: Context) = synchronized(lock) {
   if (runner != null && lexicon != null && vocabulary != null) return@synchronized
@@ -25,20 +25,19 @@ internal object KalaTtsRuntime {
   runner = loadedRunner
  }
 
- /** Load the graph and run a short discarded utterance for both Kala speakers. */
- fun prewarm(context: Context) = synchronized(inferenceLock) {
+ /** Load the graph and warm only the selected speaker to shorten first playback. */
+ fun prewarm(context: Context, speakerId: Long) = synchronized(inferenceLock) {
+  require(speakerId in 1L..2L) { "Kala speaker ID उपलब्ध छैन" }
   initialize(context)
-  if (prewarmed) return@synchronized
+  if (speakerId in prewarmedSpeakers) return@synchronized
   val activeRunner = runner ?: error("Kala ONNX runtime तयार भएन")
   val activeLexicon = lexicon ?: error("Kala शब्दकोश तयार भएन")
   val activeVocabulary = vocabulary ?: error("Kala token तालिका तयार भएन")
   val warmupIds = KalaG2pPipeline.encode("नमस्कार", activeLexicon, activeVocabulary)
    .tokenIds.toLongArray()
-  for (speakerId in 1L..2L) {
-   val discarded = activeRunner.synthesize(warmupIds, speakerId)
-   check(discarded.isNotEmpty()) { "Kala warm-up ले अडियो उत्पादन गरेन" }
-  }
-  prewarmed = true
+  val discarded = activeRunner.synthesize(warmupIds, speakerId)
+  check(discarded.isNotEmpty()) { "Kala warm-up ले अडियो उत्पादन गरेन" }
+  prewarmedSpeakers.add(speakerId)
  }
 
  /** Stream bounded float-PCM chunks and stop between inference/chunk boundaries. */
@@ -83,7 +82,7 @@ internal object KalaTtsRuntime {
  fun release() = synchronized(inferenceLock) {
   synchronized(lock) {
    runCatching { runner?.close() }
-   runner = null; lexicon = null; vocabulary = null; prewarmed = false
+   runner = null; lexicon = null; vocabulary = null; prewarmedSpeakers.clear()
   }
  }
 }
