@@ -27,6 +27,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var input: EditText
     private lateinit var status: TextView
     private var nepaliReady = false
+    // Keep the first read request instead of rejecting it while Android binds the TTS service.
+    private var pendingSpeechText: String? = null
     private var engineReady = false
     private var lastSetVoiceResult = TextToSpeech.ERROR
     private var lastSetLanguageResult = TextToSpeech.LANG_NOT_SUPPORTED
@@ -134,24 +136,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
-                    !engineReady || tts == null -> announce("TTS सेवा अझै सुरु भएको छैन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
-                    !nepaliReady -> announce("नेपाली आवाज यो TTS इन्जिनमा उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
-                    else -> {
-                        val speechParams = Bundle().apply {
-                            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, speechVolume)
-                        }
-                        val result = tts?.speak(
-                            spokenText,
-                            TextToSpeech.QUEUE_FLUSH,
-                            speechParams,
-                            "nepali_speech"
-                        ) ?: TextToSpeech.ERROR
-                        if (result == TextToSpeech.SUCCESS) {
-                            showStatus("नेपाली पाठ पढ्न पठाइयो।")
-                        } else {
-                            announce("नेपाली आवाज सुरु हुन सकेन। TTS इन्जिनले त्रुटि दिएको छ। TTS जाँच विवरण पढ्नुहोस्।")
-                        }
+                    !engineReady || tts == null -> {
+                        pendingSpeechText = spokenText
+                        announce("TTS सेवा तयार हुँदैछ। तयार भएपछि नेपाली पाठ पढिनेछ।")
                     }
+                    !nepaliReady -> {
+                        // Android can briefly return an incomplete voice list just after a service bind.
+                        // Re-check once on the user's first tap before reporting that Nepali is unavailable.
+                        nepaliReady = findNepaliVoice()
+                        if (nepaliReady) speakNepaliText(spokenText)
+                        else announce("नेपाली आवाज अझै उपलब्ध भएन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
+                    }
+                    else -> speakNepaliText(spokenText)
                 }
             }
         }
@@ -447,6 +443,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, "Kala-voice-select-prewarm").start()
     }
 
+    private fun speakNepaliText(spokenText: String) {
+        val speechParams = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, speechVolume)
+        }
+        val result = tts?.speak(
+            spokenText,
+            TextToSpeech.QUEUE_FLUSH,
+            speechParams,
+            "nepali_speech"
+        ) ?: TextToSpeech.ERROR
+        if (result == TextToSpeech.SUCCESS) {
+            showStatus("नेपाली पाठ पढ्न पठाइयो।")
+        } else {
+            announce("नेपाली आवाज सुरु हुन सकेन। TTS इन्जिनले त्रुटि दिएको छ। TTS जाँच विवरण पढ्नुहोस्।")
+        }
+    }
+
     private fun restartNepaliEngine(announcement: String) {
         try {
             engineReady = false
@@ -551,6 +564,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (result != TextToSpeech.SUCCESS) {
             engineReady = false
             nepaliReady = false
+            pendingSpeechText = null
             announce("TTS सेवा सुरु हुन सकेन। फोनको TTS सेटिङ जाँच गर्नुहोस्।")
             return
         }
@@ -589,6 +603,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 onError(utteranceId)
             }
         })
+
+        // If the user pressed Read during Android's initial bind, play that request
+        // as soon as the service and Nepali voice are both ready.
+        val queuedSpeech = pendingSpeechText
+        if (queuedSpeech != null && nepaliReady) {
+            pendingSpeechText = null
+            status.post { speakNepaliText(queuedSpeech) }
+        } else if (queuedSpeech != null) {
+            pendingSpeechText = null
+            announce("नेपाली आवाज उपलब्ध भएन। TTS जाँच विवरण पढ्नुहोस्।")
+        }
     }
 
     companion object {
