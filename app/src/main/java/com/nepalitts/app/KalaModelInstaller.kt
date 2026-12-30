@@ -189,6 +189,9 @@ internal object KalaModelInstaller {
             val speakers = config.getAsJsonObject("speaker_id_map")
             require(speakers.get("barsha").asInt == 1)
             require(speakers.get("kala").asInt == 2)
+            for (token in listOf("<period>", "<question>", "<exclaim>", "<comma>")) {
+                require(vocabulary.phonemeIdMap.containsKey(token))
+            }
             true
         }.getOrDefault(false)
     }
