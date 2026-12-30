@@ -1,0 +1,93 @@
+name: Audit Kala v0.4 ONNX compatibility
+
+on:
+  push:
+    branches:
+      - kala-v04-audit
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download and authenticate v0.4 model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kala-v04"
+          BASE="https://huggingface.co/ampixa/kalaTTS/resolve/122b8a18de9ca931fb3304a1e36477d3c0d607c9"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$BASE/config.json" --output "$RUNNER_TEMP/kala-v04/config.json"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$BASE/real_nepali_v04.sid_prosody.fp32.onnx" --output "$RUNNER_TEMP/kala-v04/model.onnx"
+          echo "5d626c9d7ba850b9943e988f4db2575037290049f3ed5628efa45fd9d2762bfb  $RUNNER_TEMP/kala-v04/model.onnx" | sha256sum --check -
+          python3 -m pip install --disable-pip-version-check onnx==1.17.0
+
+      - name: Inspect graph and token compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/kala-v04/config.json" "$RUNNER_TEMP/kala-v04/model.onnx" "$RUNNER_TEMP/kala-v04/audit.json" <<'PY'
+          import json, sys
+          import onnx
+          from onnx import TensorProto
+
+          config_path, model_path, report_path = sys.argv[1:]
+          with open(config_path, encoding="utf-8") as f:
+              config = json.load(f)
+          model = onnx.load(model_path, load_external_data=False)
+          onnx.checker.check_model(model)
+          graph = model.graph
+
+          def describe(value):
+              tensor = value.type.tensor_type
+              shape = []
+              if tensor.HasField("shape"):
+                  for dim in tensor.shape.dim:
+                      shape.append(dim.dim_value if dim.HasField("dim_value") else dim.dim_param or "?")
+              dtype = TensorProto.DataType.Name(tensor.elem_type) if tensor.elem_type else "UNSPECIFIED"
+              return {"name": value.name, "dtype": dtype, "shape": shape}
+
+          phonemes = config.get("phoneme_id_map", {})
+          special = {k: v for k, v in phonemes.items() if k.startswith("<")}
+          report = {
+              "model": "ampixa/kalaTTS",
+              "revision": "122b8a18de9ca931fb3304a1e36477d3c0d607c9",
+              "sample_rate": config.get("audio", {}).get("sample_rate"),
+              "num_symbols": config.get("num_symbols"),
+              "num_speakers": config.get("num_speakers"),
+              "speaker_id_map": config.get("speaker_id_map"),
+              "punctuation_and_prosody_tokens": special,
+              "ir_version": model.ir_version,
+              "opsets": [{"domain": x.domain or "ai.onnx", "version": x.version} for x in model.opset_import],
+              "inputs": [describe(x) for x in graph.input],
+              "outputs": [describe(x) for x in graph.output],
+              "initializer_count": len(graph.initializer),
+              "external_tensor_initializers": [x.name for x in graph.initializer if x.data_location == onnx.TensorProto.EXTERNAL]
+          }
+          assert report["sample_rate"] == 22050, report["sample_rate"]
+          assert report["num_symbols"] == 173, report["num_symbols"]
+          assert all(k in phonemes for k in ("<period>", "<question>", "<exclaim>", "<comma>")), special
+          with open(report_path, "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("# Kala v0.4 ONNX compatibility audit\\n\\n")
+              f.write(f"- Sample rate: {report['sample_rate']} Hz\\n- Symbols: {report['num_symbols']}\\n- Speakers: {report['speaker_id_map']}\\n")
+              f.write(f"- Graph inputs: {report['inputs']}\\n- Graph outputs: {report['outputs']}\\n")
+              f.write(f"- Punctuation/prosody tokens: {report['punctuation_and_prosody_tokens']}\\n")
+          PY
+
+      - name: Upload v0.4 audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kala-v04-ONNX-Compatibility-Audit
+          path: kala-v04/audit.json
+          if-no-files-found: error
+          retention-days: 14
