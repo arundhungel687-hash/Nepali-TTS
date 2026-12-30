@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Create multi-sentence, multi-speaker real Nepali token fixtures for Kala ONNX."""
+"""Create multi-sentence, multi-speaker Nepali token fixtures for Kala ONNX."""
 from __future__ import annotations
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
+
+PUNCTUATION = {
+    ",": "<comma>", "،": "<comma>", "।": "<period>",
+    ".": "<period>", "?": "<question>", "!": "<exclaim>",
+}
 
 def encode_text(text: str, frontend_root: Path, config: dict) -> dict:
     sys.path.insert(0, str(frontend_root.resolve()))
     from real_nepali.g2p import phonemize_text
-    words = phonemize_text(text, profile="real_nepali_v0.2")
-    if not words:
-        raise ValueError(f"G2P produced no words for {text!r}")
     id_map = config["phoneme_id_map"]
     num_symbols = int(config["num_symbols"])
+
     def one(token: str) -> int:
         ids = id_map.get(token)
         if not isinstance(ids, list) or len(ids) != 1:
@@ -22,11 +26,25 @@ def encode_text(text: str, frontend_root: Path, config: dict) -> dict:
         if not isinstance(value, int) or not 0 <= value < num_symbols:
             raise ValueError(f"Out-of-range Kala ID for {token!r}: {value!r}")
         return value
+
     phones = []
     sources = []
-    for word in words:
-        phones.extend(phone for phone in word.phones if phone not in {".", "|"})
-        sources.append(str(word.source))
+    chunks = re.split(r"([,،।.!?])", text)
+    for chunk in chunks:
+        if not chunk:
+            continue
+        if chunk in PUNCTUATION:
+            token = PUNCTUATION[chunk]
+            # v0.4 has dedicated punctuation tokens. Keep compatibility with
+            # v0.2 fixtures, whose vocabulary does not contain these tokens.
+            if token in id_map:
+                phones.append(token)
+            continue
+        words = phonemize_text(chunk, profile="real_nepali_v0.2")
+        for word in words:
+            phones.extend(phone for phone in word.phones if phone not in {".", "|"})
+            sources.append(str(word.source))
+
     token_ids = [one("^")]
     for phone in phones:
         if phone in {"^", "$"}:
@@ -35,9 +53,8 @@ def encode_text(text: str, frontend_root: Path, config: dict) -> dict:
     token_ids.append(one("$"))
     if len(token_ids) < 3:
         raise ValueError(f"G2P produced no encodable phones for {text!r}")
-    return {"text": text, "words": [word.text for word in words],
-            "sources": sources, "phones": phones, "token_ids": token_ids,
-            "num_symbols": num_symbols}
+    return {"text": text, "words": sources, "phones": phones,
+            "token_ids": token_ids, "num_symbols": num_symbols}
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
