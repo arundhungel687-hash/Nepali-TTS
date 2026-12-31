@@ -28,6 +28,36 @@ class NepaliNumberNormalizerTest {
         assertEquals("फोन: नौ सय असी-बाह्र", NepaliNumberNormalizer.normalize("फोन: ९८०-12"))
     }
 
+    @Test fun readsExplicitPhoneNumbersDigitByDigit() {
+        assertEquals(
+            "फोन नम्बर: नौ आठ चार एक दुई तीन चार पाँच छ सात",
+            NepaliNumberNormalizer.normalize("फोन नम्बर: ९८४१२३४५६७")
+        )
+        assertEquals(
+            "मोबाइल नौ आठ चार एक दुई तीन चार पाँच छ सात",
+            NepaliNumberNormalizer.normalize("मोबाइल 984-123-4567")
+        )
+        assertEquals(
+            "सम्पर्क नम्बर: नौ आठ चार एक दुई तीन चार पाँच छ सात",
+            NepaliNumberNormalizer.normalize("सम्पर्क नम्बर: ९८४ १२३ ४५६७")
+        )
+    }
+
+    @Test fun readsExplicitOtpAndPinDigitByDigit() {
+        assertEquals("OTP चार सात दुई नौ", NepaliNumberNormalizer.normalize("OTP ४७२९"))
+        assertEquals("PIN: एक दुई तीन चार", NepaliNumberNormalizer.normalize("PIN: १२३४"))
+        assertEquals("कोड: नौ आठ शून्य एक", NepaliNumberNormalizer.normalize("कोड: ९८०१"))
+    }
+
+    @Test fun doesNotReadUnlabelledNumbersDigitByDigit() {
+        assertEquals(
+            "एक अर्ब तेईस करोड पैँतालीस लाख सतसट्ठी हजार आठ सय नब्बे",
+            NepaliNumberNormalizer.normalize("१२३४५६७८९०")
+        )
+        assertEquals("बाइस विद्यार्थी", NepaliNumberNormalizer.normalize("२२ विद्यार्थी"))
+        assertEquals("दुई हजार सत्तरी साल", NepaliNumberNormalizer.normalize("२०७० साल"))
+    }
+
     @Test fun zeroAndMaximumSupportedCardinal() {
         assertEquals(listOf("शून्य"), NepaliNumberNormalizer.cardinal(0))
         assertEquals(listOf("नब्बे", "करोड"), NepaliNumberNormalizer.cardinal(900000000))
