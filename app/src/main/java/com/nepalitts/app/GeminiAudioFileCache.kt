@@ -36,7 +36,9 @@ internal class GeminiAudioFileCache(
     ): File {
         ensureRoot()
         val target = entryFile(identity)
-        val temporary = File(root, "${identity.cacheKey()}.tmp")
+        // A unique temporary file prevents independent cache instances from
+        // overwriting one another while the same utterance is being streamed.
+        val temporary = File.createTempFile("${identity.cacheKey()}-", ".tmp", root)
 
         try {
             FileOutputStream(temporary).use { output ->
