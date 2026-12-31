@@ -5,7 +5,6 @@ import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -86,6 +85,7 @@ class GeminiAudioFileCacheTest {
         val first = cache.storeCompleted(identity(text = "पहिलो")) {
             it.write(byteArrayOf(1, 2, 3))
         }
+        first.setLastModified(1L)
         val second = cache.storeCompleted(identity(text = "दोस्रो")) {
             it.write(byteArrayOf(4, 5, 6, 7))
         }
