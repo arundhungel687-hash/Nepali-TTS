@@ -1,9 +1,9 @@
 package com.nepalitts.app
 
 /**
- * Deterministic integer normalizer for the Matcha Nepali frontend POC.
- * Mirrors the pinned Ampixa frontend's integer-cardinal policy.
- * Decimal, fraction, ordinal, date and currency normalization are not supported.
+ * Deterministic Nepali integer normalizer.
+ * Phone numbers and explicitly labelled short verification codes are read digit by digit.
+ * Unlabelled numbers continue to use Nepali cardinal words.
  */
 internal object NepaliNumberNormalizer {
     private val cardinal0To99 = listOf(
@@ -19,13 +19,14 @@ internal object NepaliNumberNormalizer {
         "नब्बे", "एकान्नब्बे", "बयानब्बे", "त्रियान्नब्बे", "चौरान्नब्बे", "पन्चानब्बे", "छयान्नब्बे", "सन्तान्नब्बे", "अन्ठान्नब्बे", "उनान्सय"
     )
     private val devanagariDigits = "०१२३४५६७८९"
+    private val labelledDigitSequence = Regex(
+        "(?i)(फोन(?:\\\\s+नम्बर)?|मोबाइल(?:\\\\s+नम्बर)?|सम्पर्क(?:\\\\s+नम्बर)?|नम्बर|phone(?:\\\\s+number)?|mobile(?:\\\\s+number)?|contact(?:\\\\s+number)?|number|otp|ओटिपी|pin|पिन|कोड|code|verification(?:\\\\s+code)?)\\\\s*[:：#-]?\\\\s*((?:[0-9०-९][\\\\s-]?){3,14}[0-9०-९])"
+    )
 
     fun cardinal(value: Long): List<String> {
         require(value >= 0) { "Negative numbers are not supported" }
         require(value <= 999_999_999_999L) { "Number is outside supported range" }
         if (value < 100) return listOf(cardinal0To99[value.toInt()])
-        // Nepali/Indian place-value system. Keep every scale explicit so
-        // 1,00,00,00,000 is spoken as "एक अर्ब", not "एक सय करोड".
         val scales = listOf(
             100_000_000_000L to "खरब",
             1_000_000_000L to "अर्ब",
@@ -42,9 +43,37 @@ internal object NepaliNumberNormalizer {
     }
 
     fun normalize(text: String): String {
+        val digitReadouts = mutableMapOf<Int, Pair<Int, String>>()
+        labelledDigitSequence.findAll(text).forEach { match ->
+            val label = match.groupValues[1].lowercase()
+            val raw = match.groupValues[2]
+            val digits = raw.filter(::isDigit)
+            val isPhoneLabel = label.contains("फोन") || label.contains("मोबाइल") ||
+                label.contains("सम्पर्क") || label.contains("phone") ||
+                label.contains("mobile") || label.contains("contact") ||
+                label == "नम्बर" || label == "number"
+            val isCodeLabel = label.contains("otp") || label.contains("ओटिपी") ||
+                label.contains("pin") || label.contains("पिन") ||
+                label.contains("कोड") || label.contains("code") ||
+                label.contains("verification")
+            val validLength = (isPhoneLabel && digits.length == 10) ||
+                (isCodeLabel && digits.length in 4..8)
+            if (validLength) {
+                val words = digits.map { cardinal0To99[digitValue(it)] }.joinToString(" ")
+                digitReadouts[match.groups[2]!!.range.first] =
+                    match.groups[2]!!.range.last + 1 to words
+            }
+        }
+
         val out = StringBuilder()
         var i = 0
         while (i < text.length) {
+            val readout = digitReadouts[i]
+            if (readout != null) {
+                out.append(readout.second)
+                i = readout.first
+                continue
+            }
             if (!isDigit(text[i])) {
                 out.append(text[i++])
                 continue
@@ -57,8 +86,6 @@ internal object NepaliNumberNormalizer {
                     value = value * 10 + digit
                     i++
                 } else if (text[i] == ',' && i + 1 < text.length && isDigit(text[i + 1])) {
-                    // Treat commas inside a digit run as grouping marks (27,200 / २७,२००),
-                    // while preserving ordinary sentence commas between words.
                     i++
                 } else {
                     break
