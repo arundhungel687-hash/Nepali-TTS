@@ -107,3 +107,22 @@ Additional official references:
 - https://docs.cloud.google.com/gemini/platform/models/text-to-speech/voice-design
 - https://docs.cloud.google.com/gemini/platform/models/text-to-speech/voice-remixing
 - https://docs.cloud.google.com/gemini/platform/models/text-to-speech/migration-guide
+
+## Pricing checkpoint for the 2027-01-01 transition (reviewed 2026-12-31)
+
+Google's current public Model Garden pricing page shows a dated price transition for Gemini 3.8 TTS. The promotional/through-2026-12-31 rates are listed separately from the rates starting 2027-01-01:
+
+| Model | Through 2026-12-31 | Starting 2027-01-01 |
+|---|---:|---:|
+| Gemini 3.8 Flash TTS text input | $0.50 / 1,000,000 count | $1.00 / 1,000,000 count |
+| Gemini 3.8 Flash TTS audio output | $9.00 / 1,000,000 count | $18.00 / 1,000,000 count |
+| Gemini 3.8 Flash-Lite TTS text input | $0.50 / 1,000,000 count | $1.00 / 1,000,000 count |
+| Gemini 3.8 Flash-Lite TTS audio output | $6.00 / 1,000,000 count | $12.00 / 1,000,000 count |
+
+The pricing page describes these as model usage counts; do not convert them into a per-character or per-minute estimate without confirming the applicable billing metric and the user's actual project billing configuration. The TTS pricing documentation currently states no free usage allowance for Gemini 3.8 Flash TTS. Rates, availability and billing scope can change, so re-check immediately before any live integration.
+
+**Project rule:** do not create a Google Cloud project, enable billing, send user text, list paid voice-library resources, or generate any live audio until the user explicitly approves the paid service and data transmission. CI must remain non-billable.
+
+Official pricing references:
+- https://cloud.google.com/model-garden/pricing
+- https://cloud.google.com/text-to-speech/pricing
