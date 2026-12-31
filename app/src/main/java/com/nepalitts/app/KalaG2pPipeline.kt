@@ -29,10 +29,13 @@ internal object KalaG2pPipeline {
     ): EncodedText {
         require(text.isNotBlank()) { "नेपाली पाठ खाली छ" }
 
+        // Expand digit groups before punctuation splitting, so a grouping comma
+        // in 27,200 or २७,२०० is not mistaken for a spoken pause.
+        val preparedText = NepaliNumberNormalizer.normalize(text)
         val words = mutableListOf<String>()
         val tokens = mutableListOf<String>()
-        val chunks = Regex("([,،।.!?])").split(text)
-        val punctuation = Regex("([,،।.!?])").findAll(text).map { it.value }.toList()
+        val chunks = Regex("([,،।.!?])").split(preparedText)
+        val punctuation = Regex("([,،।.!?])").findAll(preparedText).map { it.value }.toList()
 
         for (index in chunks.indices) {
             val chunk = chunks[index]
