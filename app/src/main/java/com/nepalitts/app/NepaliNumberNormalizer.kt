@@ -46,11 +46,19 @@ internal object NepaliNumberNormalizer {
                 continue
             }
             var value = 0L
-            while (i < text.length && isDigit(text[i])) {
-                val digit = digitValue(text[i])
-                require(value <= (Long.MAX_VALUE - digit) / 10) { "Number is too large" }
-                value = value * 10 + digit
-                i++
+            while (i < text.length) {
+                if (isDigit(text[i])) {
+                    val digit = digitValue(text[i])
+                    require(value <= (Long.MAX_VALUE - digit) / 10) { "Number is too large" }
+                    value = value * 10 + digit
+                    i++
+                } else if (text[i] == ',' && i + 1 < text.length && isDigit(text[i + 1])) {
+                    // Treat commas inside a digit run as grouping marks (27,200 / २७,२००),
+                    // while preserving ordinary sentence commas between words.
+                    i++
+                } else {
+                    break
+                }
             }
             out.append(cardinal(value).joinToString(" "))
         }
