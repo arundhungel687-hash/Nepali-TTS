@@ -1,6 +1,7 @@
 package com.nepalitts.app
 
-import org.junit.Assert.assertEquals\nimport org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NepaliNumberNormalizerTest {
@@ -50,4 +51,31 @@ class NepaliNumberNormalizerTest {
         assertEquals("पच्चिस", NepaliNumberNormalizer.normalize("2५"))
     }
 
+    @Test fun usesNepaliArabAndKharabPlaceValues() {
+        assertEquals("एक अर्ब", NepaliNumberNormalizer.normalize("१,००,००,००,०००"))
+        assertEquals("दुई अर्ब", NepaliNumberNormalizer.normalize("२,००,००,००,०००"))
+        assertEquals(
+            "एक अर्ब तेईस करोड पैँतालीस लाख सतसट्ठी हजार आठ सय नब्बे",
+            NepaliNumberNormalizer.normalize("1,234,567,890")
+        )
+        assertEquals("एक खरब", NepaliNumberNormalizer.normalize("१,००,००,००,००,०००"))
+        assertEquals("नौ खरब", NepaliNumberNormalizer.normalize("९,००,००,००,००,०००"))
+    }
+
+    @Test fun checksEveryTwoDigitCardinalHasAReadableWord() {
+        for (number in 0L..99L) {
+            val spoken = NepaliNumberNormalizer.cardinal(number).joinToString(" ")
+            assertTrue("Missing Nepali word for $number", spoken.isNotBlank())
+            assertTrue("Unexpected multi-part word for $number: $spoken", spoken.split(" ").size == 1)
+        }
+    }
+
+    @Test fun handlesPlaceValueBoundariesWithoutDroppingZeros() {
+        assertEquals("एक सय", NepaliNumberNormalizer.normalize("१००"))
+        assertEquals("एक सय एक", NepaliNumberNormalizer.normalize("१०१"))
+        assertEquals("एक हजार", NepaliNumberNormalizer.normalize("१०००"))
+        assertEquals("एक लाख", NepaliNumberNormalizer.normalize("१,००,०००"))
+        assertEquals("एक करोड", NepaliNumberNormalizer.normalize("१,००,००,०००"))
+        assertEquals("एक अर्ब", NepaliNumberNormalizer.normalize("१,००,००,००,०००"))
+    }
 }
