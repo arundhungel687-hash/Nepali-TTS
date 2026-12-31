@@ -404,7 +404,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread { speakPendingSpeechIfReady() }
                 }
             }, "Kala-TTS-prewarm").start()
-        })
+        }, 0L)
     }
 
     private fun isKalaVoiceSelected(): Boolean =
