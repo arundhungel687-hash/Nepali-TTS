@@ -300,6 +300,25 @@ jobs:
       - name: Run audio conversion unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
+      - name: Require Gemini audio cache tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT="app/build/test-results/testDebugUnitTest/TEST-com.nepalitts.app.GeminiAudioFileCacheTest.xml"
+          test -s "$REPORT"
+          grep -Eq '<testsuite[^>]*tests="6"' "$REPORT"
+          grep -Eq '<testsuite[^>]*failures="0"' "$REPORT"
+          grep -Eq '<testsuite[^>]*skipped="0"' "$REPORT"
+          echo "Verified: all six Gemini audio cache tests executed and passed."
+
+      - name: Upload Gemini audio cache test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gemini-Audio-Cache-Test-Report
+          path: app/build/test-results/testDebugUnitTest/TEST-com.nepalitts.app.GeminiAudioFileCacheTest.xml
+          if-no-files-found: error
+          retention-days: 14
+
       # The parity test skips itself during ordinary local builds when the
       # upstream fixtures are absent. CI must prove that the generated fixtures
       # were present and that the differential test actually executed.
