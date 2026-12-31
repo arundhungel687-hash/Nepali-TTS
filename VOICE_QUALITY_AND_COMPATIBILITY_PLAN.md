@@ -52,3 +52,22 @@ Do not publish a new APK as a voice-quality upgrade until:
 4. model download, checksum, extraction, and reinstall tests pass;
 5. TalkBack continues speaking and can interrupt app speech;
 6. APK builds and native ABI contents are verified in CI.
+
+
+## Research comparison (reviewed 2026-12-31)
+
+| Candidate | Female + male | Evidence and strengths | Main risk | Decision |
+|---|---|---|---|---|
+| sandipghimire Matcha-TTS Nepali | Yes: speaker 0 female, speaker 1 male | 20.9M-parameter Matcha model; 22.05 kHz; Nepali G2P; CC-BY-4.0 model card; a separate end-to-end ONNX export is listed in `finetune_balanced/`. | Published validation Whisper CER is about 0.41–0.44, which is not strong enough to assume accurate pronunciation. The ONNX export's exact graph inputs, size, vocoder inclusion, and Android CPU cost still need verification. | **First mobile-oriented candidate to audit**, not approved for release. |
+| Nepal Get Online NGO Nepali TTS v1 | Yes: built-in `nepal_female` and `nepal_male` | 0.6B Qwen3-TTS fine-tune; 21.96 hours of curated Nepali speech; Apache-2.0; model card reports 2.43% male / 2.73% female pure-Nepali round-trip CER on its own 40-sentence held-out set. | About 2.32 GiB bf16 weights plus speech tokenizer; no verified small Android/ONNX deployment. Reported CER is the publisher's ASR-based benchmark, not independent listening evidence. | **Highest-priority quality reference**, but not suitable for older phones as currently packaged. Investigate quantization only after mobile feasibility is proven. |
+| Imbatmann Matcha v5.1 | Yes: speaker 0 male, speaker 1 female | Updated 2026-09-08 release with denoised/split male recordings and example WAV files. | Access gate; model is a PyTorch checkpoint plus HiFi-GAN; not a verified Android export. | Listening/research candidate only. |
+| Kala v0.4 | Current integrated speaker IDs 1 and 2 are female | Existing offline ONNX Android path, pinned checksum, G2P and punctuation-aware inference. | User reports some scratchy/chirpy texture and wants clearer, more natural speech; no male voice in the currently integrated human speakers. | Keep as experimental female option while quality is improved; do not claim it is the final best voice. |
+| Google Piper Nepali / Chitwan Piper | Google female baseline; Chitwan male baseline | Existing offline Android-compatible Piper path and real-device baseline. | User wants a more natural and pleasant voice; these remain fallback voices pending comparative listening. | Preserve as fallbacks; do not remove. |
+
+### Model-selection rules
+
+- A model-card quality score is a screening signal only. The final choice must be based on identical Nepali benchmark text, raw audio review, and actual Android-device playback.
+- The Qwen3-based NGO model currently leads on its publisher-reported held-out ASR metrics, but its 2.32 GiB bf16 footprint makes it a poor direct fit for the Galaxy A23 and older low-memory devices. Do not put it in the APK or start a multi-gigabyte phone download.
+- The smaller Matcha architecture is the practical next experiment because it has both gender-labelled speakers, an existing Nepali frontend, and an ONNX export listing. Before using it in the app, inspect the actual ONNX graph and checksum, determine whether the vocoder is embedded, benchmark memory and first-read latency, and compare audio with Kala, Google, and Chitwan.
+- Do not infer that a speaker is male or female from its ID or a name. Confirm by listening to the actual reference WAV before exposing it as a selectable voice.
+- Keep female and male selection independent in the app. A voice-quality upgrade must not change TalkBack's phone-wide default engine or compromise non-Nepali screen-reader speech.
