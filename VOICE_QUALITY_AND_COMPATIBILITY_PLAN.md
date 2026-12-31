@@ -66,6 +66,9 @@ Do not publish a new APK as a voice-quality upgrade until:
 
 ### Model-selection rules
 
+
+| Naamche Labs Swar | Yes: ready female Maya and male Aarav presets; also voice cloning | F5-TTS based Nepali/English model; published NepTTS-Bench reports studio pronunciation error 2.92 and Maya 4.52 on 205 sentences. | Main model is a PyTorch checkpoint; no verified Android-ready TTS ONNX/LiteRT package. Its separate ONNX folder is Kriti speech recognition, not proof that the TTS model itself runs on Android. Voice-cloning requires permission. | **High-priority listening candidate**; compare its supplied Maya/Aarav samples, then investigate mobile conversion only if quality justifies it. Model card: https://huggingface.co/Aarjan/swar |
+
 - A model-card quality score is a screening signal only. The final choice must be based on identical Nepali benchmark text, raw audio review, and actual Android-device playback.
 - The Qwen3-based NGO model currently leads on its publisher-reported held-out ASR metrics, but its 2.32 GiB bf16 footprint makes it a poor direct fit for the Galaxy A23 and older low-memory devices. Do not put it in the APK or start a multi-gigabyte phone download.
 - The smaller Matcha architecture is the practical next experiment because it has both gender-labelled speakers, an existing Nepali frontend, and an ONNX export listing. Before using it in the app, inspect the actual ONNX graph and checksum, determine whether the vocoder is embedded, benchmark memory and first-read latency, and compare audio with Kala, Google, and Chitwan.
