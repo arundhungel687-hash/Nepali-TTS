@@ -20,7 +20,7 @@ internal object NepaliNumberNormalizer {
     )
     private val devanagariDigits = "०१२३४५६७८९"
     private val labelledDigitSequence = Regex(
-        "(?i)(फोन(?:\\\\s+नम्बर)?|मोबाइल(?:\\\\s+नम्बर)?|सम्पर्क(?:\\\\s+नम्बर)?|नम्बर|phone(?:\\\\s+number)?|mobile(?:\\\\s+number)?|contact(?:\\\\s+number)?|number|otp|ओटिपी|pin|पिन|कोड|code|verification(?:\\\\s+code)?)\\\\s*[:：#-]?\\\\s*((?:[0-9०-९][\\\\s-]?){3,14}[0-9०-९])"
+        "(?i)(फोन(?:\\s+नम्बर)?|मोबाइल(?:\\s+नम्बर)?|सम्पर्क(?:\\s+नम्बर)?|नम्बर|phone(?:\\s+number)?|mobile(?:\\s+number)?|contact(?:\\s+number)?|number|otp|ओटिपी|pin|पिन|कोड|code|verification(?:\\s+code)?)\\s*[:：#-]?\\s*((?:[0-9०-९][\\s-]?){3,14}[0-9०-९])"
     )
 
     fun cardinal(value: Long): List<String> {
