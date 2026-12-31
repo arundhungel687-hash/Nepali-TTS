@@ -16,6 +16,13 @@ class NepaliNumberNormalizerTest {
         assertEquals("एक करोड", NepaliNumberNormalizer.cardinal(10000000).joinToString(" "))
     }
 
+    @Test fun readsGroupedNumbersAsOneNepaliCardinal() {
+        assertEquals("सत्ताइस हजार दुई सय", NepaliNumberNormalizer.normalize("27,200"))
+        assertEquals("सत्ताइस हजार दुई सय", NepaliNumberNormalizer.normalize("२७,२००"))
+        assertEquals("दुई लाख बहत्तर हजार", NepaliNumberNormalizer.normalize("२,७२,०००"))
+        assertEquals("बाइस", NepaliNumberNormalizer.normalize("२२"))
+    }
+
     @Test fun preservesNonDigitsAndMixedText() {
         assertEquals("फोन: नौ सय असी-बाह्र", NepaliNumberNormalizer.normalize("फोन: ९८०-12"))
     }
