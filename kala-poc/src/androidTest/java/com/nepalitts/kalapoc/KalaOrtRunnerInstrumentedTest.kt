@@ -19,7 +19,8 @@ class KalaOrtRunnerInstrumentedTest {
         val fixtureText = instrumentation.context.assets.open("kala-smoke-input.json")
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
         val fixtures = JSONArray(fixtureText)
-        assertEquals("Expected two sentences for two speakers", 4, fixtures.length())
+        // Three Nepali sentences are each tested with both female speaker IDs.
+        assertEquals("Expected three sentences for two speakers", 6, fixtures.length())
 
         Log.i("KalaOrtTest", "Reading model asset; model copy starting")
         val modelFile = File(context.cacheDir, "kala.onnx")
@@ -65,9 +66,6 @@ class KalaOrtRunnerInstrumentedTest {
                             ", real_time_factor=" + realTimeFactor +
                             ", samples=" + samples.size
                     )
-                    // Android instrumentation logcat is not consistently included
-                    // in hosted-runner job output. Mirror metrics to stdout so CI
-                    // retains per-sentence latency and RTF for device-readiness review.
                     println(
                         "KALA_INFERENCE_METRIC sentence=" + (index + 1) +
                             " speaker=" + speakerId +
@@ -85,7 +83,7 @@ class KalaOrtRunnerInstrumentedTest {
                 }
             }
             assertEquals(setOf(1L, 2L), seenSpeakers)
-            assertEquals(2, seenTexts.size)
+            assertEquals(3, seenTexts.size)
         } finally {
             modelFile.delete()
         }

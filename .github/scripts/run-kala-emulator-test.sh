@@ -22,12 +22,10 @@ wait_for_android_services() {
       sleep 2
       continue
     fi
-
     local boot package_status activity_status
     boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
     package_status="$(adb shell service check package 2>/dev/null || true)"
     activity_status="$(adb shell service check activity 2>/dev/null || true)"
-
     if [ "$boot" = "1" ] && [[ "$package_status" == *found* ]] && [[ "$activity_status" == *found* ]] && adb shell pm list packages >/dev/null 2>&1; then
       ready=$((ready + 1))
       echo "Android services healthy ($ready/6; attempt $attempt/180)"
@@ -41,7 +39,6 @@ wait_for_android_services() {
     fi
     sleep 10
   done
-
   echo "Android package/activity services did not remain healthy for six checks."
   adb get-state || true
   adb logcat -d -t 800 || true
@@ -49,7 +46,6 @@ wait_for_android_services() {
 }
 
 wait_for_android_services "before installation"
-
 echo "Installing $TEST_APK"
 INSTALLED=false
 for attempt in 1 2 3 4 5; do
@@ -80,13 +76,17 @@ if [ -z "$INSTRUMENTATION" ] || [ -z "$RUNNER_COMPONENT" ]; then
 fi
 
 echo "Running Kala ONNX instrumentation with a 40-minute hard limit"
+TEST_OUTPUT="$RUNNER_TEMP/kala-instrumentation-output.txt"
 set +e
-timeout 40m adb shell am instrument -w -r "$RUNNER_COMPONENT"
-TEST_STATUS=$?
+timeout 40m adb shell am instrument -w -r "$RUNNER_COMPONENT" 2>&1 | tee "$TEST_OUTPUT"
+TEST_STATUS=${PIPESTATUS[0]}
 set -e
-if [ "$TEST_STATUS" -ne 0 ]; then
-  echo "Instrumentation failed or timed out (exit=$TEST_STATUS); collecting Kala stage logs."
+if [ "$TEST_STATUS" -ne 0 ] || grep -q "FAILURES!!!" "$TEST_OUTPUT" || ! grep -Eq "OK \([0-9]+ tests?\)" "$TEST_OUTPUT"; then
+  echo "Instrumentation failed, reported an assertion failure, or produced no success summary."
+  echo "Collecting Kala stage logs."
   adb logcat -d -v time -s KalaOrtTest:I KalaOrtRunner:I AndroidRuntime:E System.err:W || true
   adb logcat -d -t 800 || true
-  exit "$TEST_STATUS"
+  exit 1
 fi
+
+echo "Verified: Android instrumentation reported a passing test summary."
