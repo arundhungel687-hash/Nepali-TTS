@@ -24,17 +24,21 @@ internal object NepaliNumberNormalizer {
         require(value >= 0) { "Negative numbers are not supported" }
         require(value <= 999_999_999_999L) { "Number is outside supported range" }
         if (value < 100) return listOf(cardinal0To99[value.toInt()])
-        val unit: Long
-        val label: String
-        when {
-            value < 1_000 -> { unit = 100; label = "सय" }
-            value < 100_000 -> { unit = 1_000; label = "हजार" }
-            value < 10_000_000 -> { unit = 100_000; label = "लाख" }
-            else -> { unit = 10_000_000; label = "करोड" }
-        }
+        // Nepali/Indian place-value system. Keep every scale explicit so
+        // 1,00,00,00,000 is spoken as "एक अर्ब", not "एक सय करोड".
+        val scales = listOf(
+            100_000_000_000L to "खरब",
+            1_000_000_000L to "अर्ब",
+            10_000_000L to "करोड",
+            100_000L to "लाख",
+            1_000L to "हजार",
+            100L to "सय"
+        )
+        val (unit, label) = scales.first { value >= it.first }
         val head = value / unit
         val remainder = value % unit
-        return cardinal(head) + listOf(label) + if (remainder == 0L) emptyList() else cardinal(remainder)
+        return cardinal(head) + listOf(label) +
+            if (remainder == 0L) emptyList() else cardinal(remainder)
     }
 
     fun normalize(text: String): String {
