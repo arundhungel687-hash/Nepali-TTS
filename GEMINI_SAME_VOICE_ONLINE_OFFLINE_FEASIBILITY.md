@@ -70,3 +70,40 @@ For this project the user's Samsung Galaxy A23 is not on the supported-device li
 Official references:
 - https://developers.google.com/ml-kit/genai/text-to-speech/android
 - https://developer.android.com/ai/gemini-nano
+
+
+## Updated official Gemini TTS voice-library findings (2026-12-31)
+
+The current Gemini 3.8 documentation adds important voice-selection options:
+- Gemini 3.8 Flash TTS is the higher-fidelity option; Gemini 3.8 Flash-Lite TTS is positioned for lower latency, throughput and everyday read-aloud workloads.
+- Both models support 30 prebuilt voices and an Extended Voice Library of 2,000+ curated voices. The Voices API `list` operation returns voice IDs and metadata such as language code, accent, gender, pitch, persona and description. It returns at most 50 per page; supported list filters are voice type and text search, not direct language/gender metadata filters.
+- Gemini voices are described as multilingual, but Extended Voice Library voices are anchored to a primary locale/accent and may sound most authentic in that locale. Therefore the app must not infer Nepali-native pronunciation from a generic voice's gender or English-language demo. Candidate voices must be auditioned with the same fixed Nepali benchmark before recommendation.
+- Voice design and voice remixing can create stored project voice IDs that are reusable with Gemini 3.8 TTS. These IDs are hosted-service selectors, not downloadable model weights. Voice replication requires reference audio and consent; do not replicate anyone's voice without explicit consent.
+- The documented TTS endpoints are `generateContent` and `streamGenerateContent`. Unary output is WAV (16-bit PCM, 24 kHz, mono) by default; streaming output is raw PCM. The model supports Nepali among 132 languages according to the model documentation.
+
+## Concrete safe integration contract (no credentials or paid requests)
+
+- Model candidates for future online read-aloud: `gemini-3.8-flash-tts` for maximum fidelity and `gemini-3.8-flash-lite-tts` for a latency/cost comparison. Do not select one permanently until native Nepali listening tests are done.
+- The client sends only the text, chosen voice ID, locale/style settings and a request ID to an authenticated project backend. The backend owns Google credentials and returns a stream of PCM chunks plus completion/error state. Never ship a Google API key or service-account credential in the APK.
+- Use an app-only online reader initially. Keep `NepaliTtsService` independent of network calls so Android system TTS, TalkBack and other apps do not block on connectivity.
+- Stream playback must use a bounded queue, sample-rate/channel validation, cancellation propagation and cleanup of incomplete output. Do not announce success until the first valid audio chunk is playable; do not cache incomplete streams.
+- Cache key: normalized exact transcript + exact voice ID + model ID/version + language + style settings + audio format. Only a fully completed response can be cached. A cache hit may replay offline; a cache miss must say that a connection is required for new Gemini speech.
+- The voice-selection UI must display the provider voice ID/name and distinguish cloud Gemini voices from local offline voices. A local voice that merely resembles a Gemini voice must never be labelled as the same Gemini voice.
+- Before any live integration: user must explicitly authorize paid service use and text transmission; a backend owner must provide an authenticated endpoint. Until then, implement no live request, no secret, no billing activation and no paid CI call.
+
+## Native Nepali voice evaluation gate
+
+Before presenting a Gemini voice as the recommended Nepali voice, compare candidate IDs with the repository's fixed 72-sentence benchmark. Record:
+1. exact voice ID, model ID and generation settings;
+2. native-speaker listening notes for vowel/matra/conjunct correctness, number reading, sentence prosody and Nepali accent;
+3. audio onset latency and chunk-gap measurements under stable, slow and interrupted network conditions;
+4. whether any words are skipped, repeated, clipped or have scratchy/chirpy phrase endings.
+
+A voice is not accepted based only on the provider's generic voice description, gender metadata, English demo, or automated ASR score.
+
+Additional official references:
+- https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash-tts
+- https://docs.cloud.google.com/gemini/platform/models/text-to-speech
+- https://docs.cloud.google.com/gemini/platform/models/text-to-speech/voice-design
+- https://docs.cloud.google.com/gemini/platform/models/text-to-speech/voice-remixing
+- https://docs.cloud.google.com/gemini/platform/models/text-to-speech/migration-guide
