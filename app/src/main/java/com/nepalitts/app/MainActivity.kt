@@ -140,7 +140,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         // Never let a first read compete with model installation or ONNX warm-up.
                         // Keep the user's exact text and start it as soon as the selected voice is ready.
                         pendingSpeechText = spokenText
-                        announce("Kala आवाज तयार हुँदैछ। तयार भएपछि तपाईंको पाठ आफैँ पढिनेछ।")
+                        // Queue silently: the user's Read action should lead directly to
+                        // their requested text, not an extra spoken "engine is preparing" message.
+                        showStatus("नेपाली आवाज तयार हुँदैछ। तयार भएपछि पाठ स्वतः पढिनेछ।")
                     }
                     !engineReady || tts == null -> {
                         pendingSpeechText = spokenText
@@ -402,7 +404,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     runOnUiThread { speakPendingSpeechIfReady() }
                 }
             }, "Kala-TTS-prewarm").start()
-        }, 650L)
+        })
     }
 
     private fun isKalaVoiceSelected(): Boolean =
