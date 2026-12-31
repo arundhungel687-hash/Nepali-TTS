@@ -52,3 +52,21 @@ Do not:
 - No API credentials appear in APK contents, Git history, logs, or client configuration.
 - No paid requests are made in CI.
 - Any claimed exact offline Gemini capability must be backed by an official downloadable model/runtime, its license/terms, and real-device inference evidence.
+
+
+## New finding: Gemini Nano / ML Kit on-device GenAI TTS (reviewed 2026-12-31)
+
+Google now documents an ML Kit GenAI Text to Speech API backed by Gemini Nano/AICore. It downloads an on-device voice model and synthesizes audio locally, so it is a real offline generative TTS route on supported phones. However, it is **not the same cloud Gemini 3.8 Flash TTS model or its selectable voice identity**; it is a distinct on-device API and voice set.
+
+Official ML Kit TTS documentation currently lists:
+- Supported phones: Pixel 8–11 and Samsung Galaxy S25/S26/Z Fold8/Z Flip8 family (as listed in the current documentation).
+- Supported locales include Hindi but do not include Nepali (ne-NP).
+- Seven voice presets (star02, star04, star05, star08, star11, star12, star13), not the Gemini Cloud TTS voice library.
+- SDK is alpha (1.0.0-alpha2), requires minSdk 26, latest Google Speech Recognition & Synthesis app.
+- Voice model can be downloaded on supported devices and used for on-device inference; checkStatus reports unsupported device/locale reasons.
+
+For this project the user's Samsung Galaxy A23 is not on the supported-device list, and Nepali is not on the supported-language list. Therefore do not add this SDK as the main Nepali engine, do not raise minSdk just for it, and do not claim it solves the user's offline requirement. It may be kept as a future research item if Google expands device and Nepali support, but even then its voice identity would not automatically match Gemini Cloud TTS.
+
+Official references:
+- https://developers.google.com/ml-kit/genai/text-to-speech/android
+- https://developer.android.com/ai/gemini-nano
