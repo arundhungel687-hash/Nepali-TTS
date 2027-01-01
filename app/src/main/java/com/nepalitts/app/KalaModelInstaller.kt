@@ -165,7 +165,7 @@ internal object KalaModelInstaller {
                 error("नयाँ Kala मोडेल स्थापना गर्न सकिएन")
             }
             deleteRecursively(backup)
-            progress("Kala मोडेल सुरक्षित रूपमा स्थापना भयो")
+            progress("Kala मोडेलका फाइल सुरक्षित भए; आवाज इन्जिन तयार हुँदैछ")
         } catch (error: Throwable) {
             deleteRecursively(staging)
             if (!target.exists() && backup.exists()) backup.renameTo(target)
