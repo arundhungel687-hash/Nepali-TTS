@@ -387,7 +387,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             Thread({
                 try {
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT)
                     val startedAt = android.os.SystemClock.elapsedRealtime()
                     KalaTtsRuntime.prewarm(applicationContext, speakerId)
                     android.util.Log.i(
