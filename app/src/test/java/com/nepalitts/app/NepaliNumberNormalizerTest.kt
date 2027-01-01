@@ -108,4 +108,26 @@ class NepaliNumberNormalizerTest {
         assertEquals("एक करोड", NepaliNumberNormalizer.normalize("१,००,००,०००"))
         assertEquals("एक अर्ब", NepaliNumberNormalizer.normalize("१,००,००,००,०००"))
     }
+
+    @Test fun readsNineArabAndMixedScaleLargeNumbers() {
+        assertEquals("नौ अर्ब", NepaliNumberNormalizer.normalize("९,००,००,००,०००"))
+        assertEquals("नौ अर्ब", NepaliNumberNormalizer.cardinal(9_000_000_000L).joinToString(" "))
+        assertEquals(
+            "एक खरब नौ अर्ब",
+            NepaliNumberNormalizer.cardinal(109_000_000_000L).joinToString(" ")
+        )
+    }
+
+    @Test fun readsOtpWithLeadingZeroesDigitByDigit() {
+        assertEquals("ओटिपी शून्य शून्य सात दुई", NepaliNumberNormalizer.normalize("ओटिपी ००७२"))
+        assertEquals("OTP नौ आठ सात छ पाँच चार तीन दुई", NepaliNumberNormalizer.normalize("OTP 98765432"))
+    }
+
+    @Test fun keepsSentencePunctuationAroundNormalizedNumbers() {
+        assertEquals(
+            "आज नौ अर्ब रुपैयाँ भयो। भोलि एक सय रुपैयाँ हुन्छ।",
+            NepaliNumberNormalizer.normalize("आज ९,००,००,००,००० रुपैयाँ भयो। भोलि १०० रुपैयाँ हुन्छ।")
+        )
+    }
+
 }
