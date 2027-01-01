@@ -64,11 +64,19 @@ class KalaG2pPipelineTest {
 
         val twentyTwo = KalaG2pPipeline.encode("२२", lexicon, vocabulary)
         assertEquals(listOf("बाइस"), twentyTwo.words)
-        assertTrue(twentyTwo.phones.isNotEmpty())
+        assertEquals(
+            "२२ must reach Kala as the pinned lexicon pronunciation for बाइस",
+            listOf("b", "aaj", "s"),
+            twentyTwo.phones
+        )
 
         val hundred = KalaG2pPipeline.encode("१००", lexicon, vocabulary)
         assertEquals(listOf("एक", "सय"), hundred.words)
-        assertTrue(hundred.phones.isNotEmpty())
+        assertEquals(
+            "१०० must reach Kala as the pinned lexicon pronunciation for एक सय",
+            listOf("e", "k", "s", "ax", "y", "ax"),
+            hundred.phones
+        )
     }
 
 }
