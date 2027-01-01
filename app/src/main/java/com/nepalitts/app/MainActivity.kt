@@ -136,14 +136,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
-                    isKalaVoiceSelected() && (modelInstallInProgress.get() || kalaWarmupScheduled.get()) -> {
-                        // Never let a first read compete with model installation or ONNX warm-up.
-                        // Keep the user's exact text and start it as soon as the selected voice is ready.
-                        pendingSpeechText = spokenText
-                        // Queue silently: the user's Read action should lead directly to
-                        // their requested text, not an extra spoken "engine is preparing" message.
-                        showStatus("नेपाली आवाज तयार हुँदैछ। तयार भएपछि पाठ स्वतः पढिनेछ।")
-                    }
                     !engineReady || tts == null -> {
                         pendingSpeechText = spokenText
                         announce("TTS सेवा तयार हुँदैछ। तयार भएपछि नेपाली पाठ पढिनेछ।")
@@ -304,9 +296,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
-        // Warm only the selected speaker in the background; this avoids spending
-        // the first-playback window running an unnecessary second-speaker inference.
-        scheduleKalaWarmup()
+        // Do not run a discarded warm-up before the user's first requested sentence.
+        // The first Read action should start Kala inference immediately.
     }
 
     // Quick accessible stop shortcut: press the phone's Volume Down key while speech is playing.
@@ -449,24 +440,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun selectKalaVoice(model: String, announcement: String) {
-        if (!KalaModelInstaller.isInstalled(this)) { announce("पहिले Kala का दुई आवाज स्थापना गर्नुहोस्।"); return }
-        val speakerId = when (model) {
-            NepaliTtsEngine.VOICE_KALA_BARSHA -> 1L
-            NepaliTtsEngine.VOICE_KALA_KALA -> 2L
-            else -> { announce("चयन गरिएको Kala आवाज उपलब्ध छैन।"); return }
+        if (!KalaModelInstaller.isInstalled(this)) {
+            announce("पहिले Kala का दुई आवाज स्थापना गर्नुहोस्।")
+            return
         }
+        if (model != NepaliTtsEngine.VOICE_KALA_BARSHA &&
+            model != NepaliTtsEngine.VOICE_KALA_KALA
+        ) {
+            announce("चयन गरिएको Kala आवाज उपलब्ध छैन।")
+            return
+        }
+        // Selecting a speaker only changes its ID. Do not synthesize a discarded
+        // sample first; the user's next text is the first utterance to be generated.
         NepaliTtsEngine.selectedVoice = model
-        announce("चयन गरिएको Kala आवाज तयार हुँदैछ। कृपया केही क्षण पर्खनुहोस्।")
-        Thread({
-            try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                KalaTtsRuntime.prewarm(applicationContext, speakerId)
-                runOnUiThread { restartNepaliEngine(announcement + " अब पहिलो पढाइका लागि आवाज तयार छ।") }
-            } catch (error: Throwable) {
-                android.util.Log.w("NepaliTTS", "Selected Kala speaker warm-up failed", error)
-                runOnUiThread { restartNepaliEngine(announcement + " आवाज पहिलो पढाइमा तयार हुनेछ।") }
-            }
-        }, "Kala-voice-select-prewarm").start()
+        restartNepaliEngine(announcement + " अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
     }
 
     private fun speakNepaliText(spokenText: String) {
