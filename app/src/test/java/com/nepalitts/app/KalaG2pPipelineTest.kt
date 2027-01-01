@@ -49,4 +49,26 @@ class KalaG2pPipelineTest {
         assertEquals(3, seenTexts.size)
         assertEquals(setOf(1, 2), seenSpeakers)
     }
+    @Test
+    fun expandsTwentyTwoAndHundredBeforeKalaPhonemization() {
+        val loader = javaClass.classLoader!!
+        val configStream = loader.getResourceAsStream("kala-config.json")
+        val lexiconStream = loader.getResourceAsStream("candidates_lexicon.tsv")
+        assumeNotNull(
+            "CI supplies pinned model config and full candidate lexicon",
+            configStream, lexiconStream
+        )
+        val config = configStream!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
+        val lexicon = lexiconStream!!.use { NepaliLexiconTsv.parse(it) }
+
+        val twentyTwo = KalaG2pPipeline.encode("२२", lexicon, vocabulary)
+        assertEquals(listOf("बाइस"), twentyTwo.words)
+        assertTrue(twentyTwo.phones.isNotEmpty())
+
+        val hundred = KalaG2pPipeline.encode("१००", lexicon, vocabulary)
+        assertEquals(listOf("एक", "सय"), hundred.words)
+        assertTrue(hundred.phones.isNotEmpty())
+    }
+
 }
