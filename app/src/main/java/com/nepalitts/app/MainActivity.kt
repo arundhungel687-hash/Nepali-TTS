@@ -599,10 +599,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         )
         nepaliReady = findNepaliVoice()
         if (nepaliReady) {
-            showStatus("नेपाली आवाज उपलब्ध देखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
+            val queuedSpeech = pendingSpeechText
             val message = pendingEngineAnnouncement
             pendingEngineAnnouncement = null
-            announce(message ?: "नेपाली आवाज तयार भयो।")
+            if (queuedSpeech == null) {
+                showStatus("नेपाली आवाज उपलब्ध देखियो। अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
+                announce(message ?: "नेपाली आवाज तयार भयो।")
+            } else {
+                // The user is already waiting for speech. Do not play a readiness
+                // announcement first; start the exact requested text immediately.
+                showStatus("नेपाली पाठ पढ्न सुरु हुँदैछ।")
+            }
         } else {
             pendingEngineAnnouncement = null
             showStatus("हालको TTS इन्जिनमा नेपाली आवाज उपलब्ध देखिएन। TTS जाँच विवरण पढ्नुहोस्।")
