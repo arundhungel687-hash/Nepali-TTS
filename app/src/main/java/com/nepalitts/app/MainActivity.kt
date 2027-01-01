@@ -136,6 +136,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
+                    isKalaVoiceSelected() && modelInstallInProgress.get() -> {
+                        // Keep the request while the downloaded model is being loaded
+                        // and the Android TTS service is rebound. Do not wait for a
+                        // discarded speaker warm-up; onInit will play this exact text.
+                        pendingSpeechText = spokenText
+                        showStatus("Kala आवाज तयार हुँदैछ। तयार भएपछि तपाईंको पाठ स्वतः पढिनेछ।")
+                    }
                     !engineReady || tts == null -> {
                         pendingSpeechText = spokenText
                         announce("TTS सेवा तयार हुँदैछ। तयार भएपछि नेपाली पाठ पढिनेछ।")
