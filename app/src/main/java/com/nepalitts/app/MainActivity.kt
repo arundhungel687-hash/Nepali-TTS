@@ -427,16 +427,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         Thread {
             try {
                 KalaModelInstaller.install(this) { message -> runOnUiThread { showStatus(message); status.announceForAccessibility(message) } }
-                // Do not announce installation complete until the selected voice has
-                // loaded the ONNX session and completed its first inference. This
-                // prevents the user's first real sentence from waiting behind warm-up.
+                // Load and validate the model after download, but do not synthesize
+                // a discarded "नमस्कार" warm-up utterance here. The user's first
+                // requested sentence should be the first inference after installation.
+                // This removes an unnecessary extra inference before the first read.
                 NepaliTtsEngine.selectedVoice = NepaliTtsEngine.VOICE_KALA_BARSHA
-                val warmupStartedAt = android.os.SystemClock.elapsedRealtime()
-                KalaTtsRuntime.prewarm(applicationContext, 1L)
+                val loadStartedAt = android.os.SystemClock.elapsedRealtime()
+                KalaTtsRuntime.initialize(applicationContext)
                 android.util.Log.i(
                     "NepaliTTS",
-                    "Kala speaker 1 install warm-up completed in " +
-                        (android.os.SystemClock.elapsedRealtime() - warmupStartedAt) + " ms"
+                    "Kala model loaded after install in " +
+                        (android.os.SystemClock.elapsedRealtime() - loadStartedAt) + " ms"
                 )
                 runOnUiThread {
                     restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ तयार छ।")
