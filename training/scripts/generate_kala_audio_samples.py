@@ -80,9 +80,9 @@ def main() -> None:
     words.add_argument("--word", help="One word (backward-compatible single-word mode)")
     words.add_argument("--words", nargs="+", help="Words to join with short pauses for listening")
     parser.add_argument("--speaker-ids", type=int, nargs="+", default=[1, 2])
-    parser.add_argument("--noise-scale", type=float, default=0.50)
+    parser.add_argument("--noise-scale", type=float, default=0.35)
     parser.add_argument("--length-scale", type=float, default=1.0)
-    parser.add_argument("--noise-scale-w", type=float, default=0.8)
+    parser.add_argument("--noise-scale-w", type=float, default=0.6)
     args = parser.parse_args()
     if args.noise_scale < 0 or args.length_scale <= 0 or args.noise_scale_w < 0:
         raise ValueError("Kala inference scales must be non-negative and length-scale positive")
