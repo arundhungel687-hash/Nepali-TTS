@@ -92,6 +92,24 @@ internal object NepaliNumberNormalizer {
                 }
             }
             out.append(cardinal(value).joinToString(" "))
+            // Read decimal fractions digit by digit (३.१४ -> तीन दशमलव एक चार)
+            // so the decimal point is not mistaken for a sentence-ending period.
+            if (i < text.length && (text[i] == '.' || text[i] == '٫') &&
+                i + 1 < text.length && isDigit(text[i + 1])
+            ) {
+                i++
+                val fractionDigits = StringBuilder()
+                while (i < text.length && isDigit(text[i])) {
+                    fractionDigits.append(cardinal0To99[digitValue(text[i])])
+                    i++
+                }
+                out.append(" दशमलव ")
+                out.append(fractionDigits.toString())
+            }
+            if (i < text.length && (text[i] == '%' || text[i] == '٪')) {
+                out.append(" प्रतिशत")
+                i++
+            }
         }
         return out.toString()
     }
