@@ -90,3 +90,9 @@ if [ "$TEST_STATUS" -ne 0 ] || grep -q "FAILURES!!!" "$TEST_OUTPUT" || ! grep -E
 fi
 
 echo "Verified: Android instrumentation reported a passing test summary."
+
+# Preserve ONNX session-construction and per-sentence latency measurements.
+# These are needed to distinguish model-load delay from inference delay.
+mkdir -p "$RUNNER_TEMP/kala"
+adb logcat -d -v time -s KalaOrtTest:I KalaOrtRunner:I > "$RUNNER_TEMP/kala/android-inference-metrics.txt"
+cat "$RUNNER_TEMP/kala/android-inference-metrics.txt"
