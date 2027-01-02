@@ -471,6 +471,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // sample first; the user's next text is the first utterance to be generated.
         NepaliTtsEngine.selectedVoice = model
         restartNepaliEngine(announcement + " अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
+        scheduleKalaWarmup()
     }
 
     private fun speakNepaliText(spokenText: String) {
