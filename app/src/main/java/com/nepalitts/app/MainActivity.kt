@@ -305,8 +305,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
             tts = TextToSpeech(this, this, nepaliEnginePackage)
-            // Load the Kala model and ONNX session in the background without generating
-            // a discarded sample. The first inference is the user's actual sentence.
+            // Load the Kala model and prime one tiny ONNX inference in the background.
+            // The discarded sample is never played; it removes cold-start cost from the
+            // first sentence the user actually asks the app to read.
             scheduleKalaInitialization()
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
@@ -388,10 +389,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT)
                     val startedAt = android.os.SystemClock.elapsedRealtime()
-                    KalaTtsRuntime.initialize(applicationContext)
+                    val speakerId = if (NepaliTtsEngine.selectedVoice == NepaliTtsEngine.VOICE_KALA_BARSHA) 1L else 2L
+                    KalaTtsRuntime.prewarm(applicationContext, speakerId)
                     android.util.Log.i(
                         "NepaliTTS",
-                        "Kala model/session background initialization completed in " +
+                        "Kala model/session and first-inference background preparation completed in " +
                             (android.os.SystemClock.elapsedRealtime() - startedAt) + " ms"
                     )
                     kalaInitializationScheduled.set(false)
@@ -402,7 +404,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     // A failed optional warm-up must not leave the user's queued text stuck.
                     runOnUiThread { speakPendingSpeechIfReady() }
                 }
-            }, "Kala-TTS-prewarm").start()
+            }, "Kala-TTS-first-inference").start()
         }, 0L)
     }
 
