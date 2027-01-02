@@ -24,6 +24,21 @@ internal object KalaTtsRuntime {
  }
 
  /** Stream bounded float-PCM chunks and stop between inference/chunk boundaries. */
+ /** Run one tiny real Kala inference off the UI thread so the first user sentence
+  * does not pay the ONNX graph's cold-kernel initialization cost. The sample is
+  * discarded; only the user's requested text is ever sent to Android TTS output.
+  */
+ fun prewarm(context: Context, speakerId: Long) = synchronized(inferenceLock) {
+  require(speakerId in 0L..5L) { "Kala speaker ID is outside the checkpoint" }
+  initialize(context)
+  val activeRunner = runner ?: error("Kala ONNX runtime तयार भएन")
+  val activeLexicon = lexicon ?: error("Kala शब्दकोश तयार भएन")
+  val activeVocabulary = vocabulary ?: error("Kala token तालिका तयार भएन")
+  val encoded = KalaG2pPipeline.encode("अ", activeLexicon, activeVocabulary)
+  val samples = activeRunner.synthesize(encoded.tokenIds.toLongArray(), speakerId)
+  check(samples.isNotEmpty()) { "Kala पहिलो inference ले अडियो उत्पादन गरेन" }
+ }
+
  fun synthesize(context: Context, text: String, speakerId: Long,
   isCancelled: () -> Boolean, onSamples: (FloatArray) -> Boolean): Long =
   synchronized(inferenceLock) {
