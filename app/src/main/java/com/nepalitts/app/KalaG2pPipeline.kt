@@ -47,7 +47,7 @@ internal object KalaG2pPipeline {
         // Normalize common Nepali/English punctuation to the four pause/intonation
         // symbols actually present in the pinned Kala v0.4 vocabulary. Quotes and
         // brackets are intentionally non-spoken; the Devanagari word scanner skips them.
-        val punctuationPattern = Regex("(…+|[,،;؛:：।.!?؟—–/\\\\-])")
+        val punctuationPattern = Regex("(…+|[,،;؛:：।.!?؟—–/-])")
         val chunks = punctuationPattern.split(preparedText)
         val punctuation = punctuationPattern.findAll(preparedText).map {
             if (it.value.startsWith("…")) "…" else it.value
