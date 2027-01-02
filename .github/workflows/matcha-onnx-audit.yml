@@ -108,6 +108,57 @@ jobs:
           cat audit/model-sha256.txt >> "$GITHUB_STEP_SUMMARY"
           cat audit/model-revision.txt >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Benchmark Matcha ONNX CPU inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check numpy==1.26.4 onnxruntime==1.20.1
+          python - <<'PY'
+          import json, time, resource
+          import numpy as np
+          import onnxruntime as ort
+
+          path='audit/matcha-nepali.onnx'
+          options=ort.SessionOptions()
+          options.intra_op_num_threads=2
+          options.inter_op_num_threads=1
+          options.graph_optimization_level=ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+          t0=time.perf_counter()
+          session=ort.InferenceSession(path,sess_options=options,providers=['CPUExecutionProvider'])
+          init=time.perf_counter()-t0
+          print('Inputs:',[(x.name,x.type,x.shape) for x in session.get_inputs()])
+          print('Outputs:',[(x.name,x.type,x.shape) for x in session.get_outputs()])
+
+          # Valid vocabulary IDs from the audited 264-symbol inventory.
+          # This is a runtime throughput probe, not a pronunciation/G2P test.
+          base=[51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,51,16,4]
+          results=[]
+          for length in (27,38):
+              ids=np.asarray([base[i % len(base)] for i in range(length)],dtype=np.int64)
+              x=np.expand_dims(ids,0)
+              feed_base={
+                  'x':x,
+                  'x_lengths':np.asarray([length],dtype=np.int64),
+                  'scales':np.asarray([0.667,1.0],dtype=np.float32),
+              }
+              for speaker in (0,1):
+                  feed=dict(feed_base)
+                  feed['spks']=np.asarray([speaker],dtype=np.int64)
+                  start=time.perf_counter()
+                  out=session.run(None,feed)
+                  elapsed=time.perf_counter()-start
+                  wav=out[0]
+                  wav_len=int(np.asarray(out[1]).reshape(-1)[0])
+                  seconds=wav_len/22050.0
+                  row={'tokens':length,'speaker_id':speaker,'inference_seconds':round(elapsed,3),'audio_seconds':round(seconds,3),'rtf':round(elapsed/seconds,3) if seconds else None,'output_shape':list(np.asarray(wav).shape)}
+                  results.append(row)
+                  print(json.dumps(row))
+          report={'session_init_seconds':round(init,3),'peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,'provider':'CPUExecutionProvider','threads':{'intra_op':2,'inter_op':1},'results':results,'note':'Synthetic valid-vocabulary input for runtime screening only; not a G2P, pronunciation, Android, or Galaxy A23 test.'}
+          with open('audit/cpu-benchmark.json','w',encoding='utf-8') as f:
+              json.dump(report,f,indent=2)
+          print(json.dumps(report,indent=2))
+          PY
+
       - name: Upload audit evidence
         uses: actions/upload-artifact@v4
         with:
