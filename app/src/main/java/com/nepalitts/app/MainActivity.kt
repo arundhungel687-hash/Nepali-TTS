@@ -136,7 +136,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
-                    isKalaVoiceSelected() && modelInstallInProgress.get() -> {
+                    isKalaVoiceSelected() && (modelInstallInProgress.get() || kalaWarmupScheduled.get()) -> {
                         // Keep the request while the downloaded model is being loaded
                         // and the Android TTS service is rebound. Do not wait for a
                         // discarded speaker warm-up; onInit will play this exact text.
@@ -151,8 +151,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         // Android can briefly return an incomplete voice list just after a service bind.
                         // Re-check once on the user's first tap before reporting that Nepali is unavailable.
                         nepaliReady = findNepaliVoice()
-                        if (nepaliReady) speakNepaliText(spokenText)
-                        else announce("नेपाली आवाज अझै उपलब्ध भएन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
+                        if (nepaliReady && !(isKalaVoiceSelected() && kalaWarmupScheduled.get())) {
+                            speakNepaliText(spokenText)
+                        } else if (nepaliReady) {
+                            pendingSpeechText = spokenText
+                            showStatus("Kala आवाजको पहिलो तयारी हुँदैछ। तयार भएपछि पाठ स्वतः पढिनेछ।")
+                        } else {
+                            announce("नेपाली आवाज अझै उपलब्ध भएन। केही क्षणपछि फेरि प्रयास गर्नुहोस्।")
+                        }
                     }
                     else -> speakNepaliText(spokenText)
                 }
@@ -300,11 +306,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
             tts = TextToSpeech(this, this, nepaliEnginePackage)
+            // Warm the selected Kala speaker in the background after the app opens.
+            // The first user request is queued until this one-time inference finishes.
+            scheduleKalaWarmup()
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
-        // Do not run a discarded warm-up before the user's first requested sentence.
-        // The first Read action should start Kala inference immediately.
     }
 
     // Quick accessible stop shortcut: press the phone's Volume Down key while speech is playing.
@@ -411,7 +418,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     /** Start queued text only after background warm-up and Android TTS binding are both ready. */
     private fun speakPendingSpeechIfReady() {
-        if (!engineReady) return
+        if (!engineReady || (isKalaVoiceSelected() && kalaWarmupScheduled.get())) return
         val queued = pendingSpeechText ?: return
         if (!nepaliReady) nepaliReady = findNepaliVoice()
         if (!nepaliReady) return
@@ -439,6 +446,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 )
                 runOnUiThread {
                     restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ तयार छ।")
+                    // Finish one hidden inference before the user’s first playback.
+                    // This moves the model's cold-start cost out of the first sentence.
+                    scheduleKalaWarmup()
                 }
             } catch (error: Throwable) {
                 runOnUiThread { announce("Kala आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि")) }
@@ -634,9 +644,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // If the user pressed Read during Android's initial bind, play that request
         // as soon as the service and Nepali voice are both ready.
         val queuedSpeech = pendingSpeechText
-        if (queuedSpeech != null && nepaliReady) {
+        if (queuedSpeech != null && nepaliReady && !kalaWarmupScheduled.get()) {
             pendingSpeechText = null
             status.post { speakNepaliText(queuedSpeech) }
+        } else if (queuedSpeech != null && nepaliReady) {
+            // Keep the user's text queued; the background speaker warm-up will
+            // release it through speakPendingSpeechIfReady().
+            showStatus("Kala आवाज तयार हुँदैछ। तपाईंको पाठ स्वतः पढिनेछ।")
         } else if (queuedSpeech != null) {
             pendingSpeechText = null
             announce("नेपाली आवाज उपलब्ध भएन। TTS जाँच विवरण पढ्नुहोस्।")
