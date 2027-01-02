@@ -170,5 +170,6 @@ jobs:
             audit/model-size.txt
             audit/model-revision.txt
             audit/huggingface-model-metadata.json
+            audit/cpu-benchmark.json
           if-no-files-found: error
           retention-days: 14
