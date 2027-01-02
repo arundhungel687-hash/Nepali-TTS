@@ -16,9 +16,19 @@ internal object KalaG2pPipeline {
     private val punctuationTokens = mapOf(
         "," to "<comma>",
         "،" to "<comma>",
+        ";" to "<comma>",
+        "؛" to "<comma>",
+        ":" to "<comma>",
+        "：" to "<comma>",
+        "—" to "<comma>",
+        "–" to "<comma>",
+        "-" to "<comma>",
+        "/" to "<comma>",
         "।" to "<period>",
         "." to "<period>",
+        "…" to "<period>",
         "?" to "<question>",
+        "؟" to "<question>",
         "!" to "<exclaim>"
     )
 
@@ -34,8 +44,14 @@ internal object KalaG2pPipeline {
         val preparedText = NepaliNumberNormalizer.normalize(text)
         val words = mutableListOf<String>()
         val tokens = mutableListOf<String>()
-        val chunks = Regex("([,،।.!?])").split(preparedText)
-        val punctuation = Regex("([,،।.!?])").findAll(preparedText).map { it.value }.toList()
+        // Normalize common Nepali/English punctuation to the four pause/intonation
+        // symbols actually present in the pinned Kala v0.4 vocabulary. Quotes and
+        // brackets are intentionally non-spoken; the Devanagari word scanner skips them.
+        val punctuationPattern = Regex("(…+|[,،;؛:：।.!?؟—–/\\\\-])")
+        val chunks = punctuationPattern.split(preparedText)
+        val punctuation = punctuationPattern.findAll(preparedText).map {
+            if (it.value.startsWith("…")) "…" else it.value
+        }.toList()
 
         for (index in chunks.indices) {
             val chunk = chunks[index]
