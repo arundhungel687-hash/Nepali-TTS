@@ -65,7 +65,7 @@ internal object KalaTtsRuntime {
  fun release() = synchronized(inferenceLock) {
   synchronized(lock) {
    runCatching { runner?.close() }
-   runner = null; lexicon = null; vocabulary = null; prewarmedSpeakers.clear()
+   runner = null; lexicon = null; vocabulary = null;
   }
  }
 }
