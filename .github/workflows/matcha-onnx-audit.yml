@@ -1,0 +1,123 @@
+name: Audit Matcha Nepali ONNX Candidate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gemini-audio-cache-poc
+    paths:
+      - '.github/workflows/matcha-onnx-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: Download and inspect Matcha end-to-end ONNX
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download candidate model and record immutable evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          URL='https://huggingface.co/sandipghimire/matcha-tts-nepali/resolve/main/finetune_balanced/matcha_nepali_ft_best_e2e.onnx'
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 "$URL" --output audit/matcha-nepali.onnx
+          test -s audit/matcha-nepali.onnx
+          sha256sum audit/matcha-nepali.onnx | tee audit/model-sha256.txt
+          stat -c 'Downloaded model size: %s bytes' audit/matcha-nepali.onnx | tee audit/model-size.txt
+          curl --fail --location --retry 3 --connect-timeout 30 \
+            'https://huggingface.co/api/models/sandipghimire/matcha-tts-nepali' \
+            --output audit/huggingface-model-metadata.json
+          python - <<'PY'
+          import json
+          p='audit/huggingface-model-metadata.json'
+          d=json.load(open(p,encoding='utf-8'))
+          print('Resolved repository commit:', d.get('sha','unknown'))
+          with open('audit/model-revision.txt','w',encoding='utf-8') as f:
+              f.write(str(d.get('sha','unknown'))+'\\n')
+          PY
+
+      - name: Inspect ONNX graph and operator compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check onnx==1.17.0
+          python - <<'PY'
+          import json
+          from collections import Counter
+          import onnx
+          from onnx import TensorProto
+
+          path='audit/matcha-nepali.onnx'
+          model=onnx.load(path, load_external_data=False)
+          graph=model.graph
+
+          def describe(v):
+              t=v.type.tensor_type
+              dims=[]
+              if t.HasField('shape'):
+                  for d in t.shape.dim:
+                      dims.append(d.dim_value if d.HasField('dim_value') else d.dim_param if d.HasField('dim_param') else '?')
+              return {'name':v.name,'dtype':TensorProto.DataType.Name(t.elem_type) if t.elem_type else 'UNSPECIFIED','shape':dims}
+
+          inputs=[describe(v) for v in graph.input]
+          outputs=[describe(v) for v in graph.output]
+          ops=dict(sorted(Counter(n.op_type for n in graph.node).items()))
+          initializers=[]
+          for v in graph.initializer:
+              initializers.append({'name':v.name,'dims':list(v.dims),'dtype':TensorProto.DataType.Name(v.data_type)})
+          report={
+              'ir_version':model.ir_version,
+              'opsets':[{'domain':x.domain or 'ai.onnx','version':x.version} for x in model.opset_import],
+              'graph_name':graph.name,
+              'inputs':inputs,'outputs':outputs,
+              'node_count':len(graph.node),'operator_counts':ops,
+              'initializer_count':len(initializers),
+              'initializer_elements':sum(__import__('math').prod(x['dims']) for x in initializers),
+              'initializer_dtype_counts':dict(sorted(Counter(x['dtype'] for x in initializers).items())),
+              'external_tensor_initializers':[x.name for x in graph.initializer if x.data_location==onnx.TensorProto.EXTERNAL],
+          }
+          with open('audit/matcha-onnx-graph.json','w',encoding='utf-8') as f:
+              json.dump(report,f,ensure_ascii=False,indent=2)
+          with open('audit/summary.md','w',encoding='utf-8') as f:
+              f.write('# Matcha Nepali ONNX graph audit\\n\\n')
+              f.write('This is a graph/packaging audit only; it does not prove Android speed or voice quality.\\n\\n')
+              f.write('## Inputs\\n')
+              for x in inputs: f.write(f"- {x['name']}: {x['dtype']} {x['shape']}\\n")
+              f.write('\\n## Outputs\\n')
+              for x in outputs: f.write(f"- {x['name']}: {x['dtype']} {x['shape']}\\n")
+              f.write(f"\\n- ONNX IR: {model.ir_version}\\n- Opsets: {report['opsets']}\\n- Nodes: {report['node_count']}\\n")
+              f.write(f"- Initializer elements: {report['initializer_elements']}\\n")
+              f.write(f"- Initializer dtypes: {report['initializer_dtype_counts']}\\n")
+              f.write(f"- External weights: {report['external_tensor_initializers']}\\n")
+              f.write('\\n## Operators\\n')
+              for k,v in ops.items(): f.write(f'- {k}: {v}\\n')
+          print(json.dumps(report,ensure_ascii=False,indent=2))
+          PY
+          cat audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat audit/model-sha256.txt >> "$GITHUB_STEP_SUMMARY"
+          cat audit/model-revision.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Matcha-Nepali-ONNX-Graph-Audit
+          path: |
+            audit/matcha-onnx-graph.json
+            audit/summary.md
+            audit/model-sha256.txt
+            audit/model-size.txt
+            audit/model-revision.txt
+            audit/huggingface-model-metadata.json
+          if-no-files-found: error
+          retention-days: 14
