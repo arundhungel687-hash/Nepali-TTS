@@ -294,6 +294,7 @@ jobs:
           path: |
             ${{ runner.temp }}/kala/audio-samples/*.wav
             ${{ runner.temp }}/kala/audio-samples/audio-report.json
+            ${{ runner.temp }}/kala/android-inference-metrics.txt
           if-no-files-found: error
           retention-days: 14
 
