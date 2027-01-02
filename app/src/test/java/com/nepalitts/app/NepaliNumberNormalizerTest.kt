@@ -130,4 +130,26 @@ class NepaliNumberNormalizerTest {
         )
     }
 
+    @Test fun coversCardinalScaleBoundariesThroughKharabAndMaximum() {
+        val cases = mapOf(
+            1L to "एक",
+            10L to "दश",
+            22L to "बाइस",
+            99L to "उनान्सय",
+            100L to "एक सय",
+            999L to "नौ सय उनान्सय",
+            1_000L to "एक हजार",
+            99_999L to "उनान्सय हजार नौ सय उनान्सय",
+            100_000L to "एक लाख",
+            10_000_000L to "एक करोड",
+            1_000_000_000L to "एक अर्ब",
+            10_000_000_000L to "दश अर्ब",
+            100_000_000_000L to "एक खरब",
+            999_999_999_999L to "नौ खरब उनान्सय अर्ब उनान्सय करोड उनान्सय लाख उनान्सय हजार नौ सय उनान्सय"
+        )
+        for ((value, expected) in cases) {
+            assertEquals("Incorrect cardinal for $value", expected, NepaliNumberNormalizer.cardinal(value).joinToString(" "))
+        }
+    }
+
 }
