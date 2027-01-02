@@ -1,0 +1,125 @@
+name: Matcha Nepali Android ONNX Proof of Concept
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gemini-audio-cache-poc
+    paths:
+      - 'matcha-poc/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/matcha-android-poc.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-cpu:
+    name: Run Matcha ONNX on Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Prepare pinned ONNX Runtime Java and Android JNI
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="$RUNNER_TEMP/onnxruntime-android-1.28.2.zip"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
+            "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip" \
+            --output "$ZIP"
+          echo "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d  $ZIP" | sha256sum --check -
+          mkdir -p matcha-poc/libs matcha-poc/src/main/jniLibs
+          unzip -p "$ZIP" classes.jar > matcha-poc/libs/onnxruntime-1.28.2.jar
+          test -s matcha-poc/libs/onnxruntime-1.28.2.jar
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "matcha-poc/src/main/jniLibs/$ABI"
+            unzip -p "$ZIP" "jni/$ABI/libonnxruntime4j_jni.so" > "matcha-poc/src/main/jniLibs/$ABI/libonnxruntime4j_jni.so"
+            test -s "matcha-poc/src/main/jniLibs/$ABI/libonnxruntime4j_jni.so"
+          done
+
+      - name: Download and verify pinned Matcha checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p matcha-poc/src/androidTest/assets
+          MODEL="matcha-poc/src/androidTest/assets/matcha-nepali.onnx"
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            "https://huggingface.co/sandipghimire/matcha-tts-nepali/resolve/2a7b77e62a3ff69340c7dc1aa93e886841d0cef6/finetune_balanced/matcha_nepali_ft_best_e2e.onnx" \
+            --output "$MODEL"
+          echo "a0031358d618e554243f8fdd14a9f4b05048b00ff908f85a56b8e051881d0856  $MODEL" | sha256sum --check -
+          test "$(stat -c '%s' "$MODEL")" = "140366906"
+          echo "Pinned Matcha model verified: revision 2a7b77e62a3ff69340c7dc1aa93e886841d0cef6"
+
+      - name: Compile isolated Matcha Android POC
+        run: gradle --no-daemon --stacktrace :matcha-poc:compileDebugKotlin :matcha-poc:assembleDebugAndroidTest
+
+      - name: Run ONNX CPU inference on Android emulator
+        timeout-minutes: 65
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            TEST_APK="$(find matcha-poc/build/outputs -type f -name '*androidTest*.apk' -print -quit)"
+            test -s "$TEST_APK"
+            for attempt in $(seq 1 120); do
+              if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
+              sleep 5
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb install -r "$TEST_APK"
+            INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | grep 'com.nepalitts.matchapoc' | head -n 1 || true)"
+            echo "$INSTRUMENTATION"
+            RUNNER_COMPONENT="$(printf '%s\n' "$INSTRUMENTATION" | cut -d ' ' -f1 | cut -d ':' -f2)"
+            test -n "$RUNNER_COMPONENT"
+            mkdir -p "$RUNNER_TEMP/matcha"
+            set +e
+            timeout 55m adb shell am instrument -w -r "$RUNNER_COMPONENT" 2>&1 | tee "$RUNNER_TEMP/matcha/instrumentation.txt"
+            STATUS=${PIPESTATUS[0]}
+            set -e
+            adb logcat -d -v time -s MatchaOrtRunner:I MatchaOrtTest:I AndroidRuntime:E > "$RUNNER_TEMP/matcha/android-inference-metrics.txt"
+            cat "$RUNNER_TEMP/matcha/android-inference-metrics.txt"
+            if [ "$STATUS" -ne 0 ] || ! grep -Eq 'OK \([0-9]+ tests?\)' "$RUNNER_TEMP/matcha/instrumentation.txt"; then
+              echo "Matcha Android instrumentation did not pass."
+              adb logcat -d -t 1000 || true
+              exit 1
+            fi
+
+      - name: Upload Matcha Android POC metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Matcha-Nepali-Android-POC-Metrics
+          path: |
+            ${{ runner.temp }}/matcha/instrumentation.txt
+            ${{ runner.temp }}/matcha/android-inference-metrics.txt
+          if-no-files-found: warn
+          retention-days: 14
