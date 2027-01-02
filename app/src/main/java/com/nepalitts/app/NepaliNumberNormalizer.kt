@@ -98,13 +98,13 @@ internal object NepaliNumberNormalizer {
                 i + 1 < text.length && isDigit(text[i + 1])
             ) {
                 i++
-                val fractionDigits = StringBuilder()
+                val fractionDigits = mutableListOf<String>()
                 while (i < text.length && isDigit(text[i])) {
-                    fractionDigits.append(cardinal0To99[digitValue(text[i])])
+                    fractionDigits += cardinal0To99[digitValue(text[i])]
                     i++
                 }
                 out.append(" दशमलव ")
-                out.append(fractionDigits.toString())
+                out.append(fractionDigits.joinToString(" "))
             }
             if (i < text.length && (text[i] == '%' || text[i] == '٪')) {
                 out.append(" प्रतिशत")
