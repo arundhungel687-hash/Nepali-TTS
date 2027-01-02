@@ -111,4 +111,41 @@ class KalaG2pPipelineTest {
         }
     }
 
+
+    @Test
+    fun mapsCommonNepaliAndEnglishPunctuationToKalaPauseTokens() {
+        val loader = javaClass.classLoader!!
+        val configStream = loader.getResourceAsStream("kala-config.json")
+        val lexiconStream = loader.getResourceAsStream("candidates_lexicon.tsv")
+        assumeNotNull(
+            "CI supplies pinned model config and full candidate lexicon",
+            configStream, lexiconStream
+        )
+        val config = configStream!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
+        val lexicon = lexiconStream!!.use { NepaliLexiconTsv.parse(it) }
+
+        val encoded = KalaG2pPipeline.encode(
+            "पहिलो; दोस्रो: तेस्रो؟ चौथो… पाँचौँ / छैटौँ",
+            lexicon,
+            vocabulary
+        )
+        assertEquals(3, encoded.phones.count { it == "<comma>" })
+        assertEquals(1, encoded.phones.count { it == "<question>" })
+        assertEquals(1, encoded.phones.count { it == "<period>" })
+        assertEquals(
+            listOf("पहिलो", "दोस्रो", "तेस्रो", "चौथो", "पाँचौँ", "छैटौँ"),
+            encoded.words
+        )
+
+        val bracketed = KalaG2pPipeline.encode(
+            "“पहिलो” (दोस्रो), [तेस्रो]!",
+            lexicon,
+            vocabulary
+        )
+        assertEquals(listOf("पहिलो", "दोस्रो", "तेस्रो"), bracketed.words)
+        assertEquals(1, bracketed.phones.count { it == "<comma>" })
+        assertEquals(1, bracketed.phones.count { it == "<exclaim>" })
+    }
+
 }
