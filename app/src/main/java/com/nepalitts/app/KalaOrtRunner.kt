@@ -46,9 +46,9 @@ internal class KalaOrtRunner(modelPath: String) : AutoCloseable {
     fun synthesize(
         tokenIds: LongArray,
         speakerId: Long,
-        noiseScale: Float = 0.35f,
+        noiseScale: Float = 0.20f,
         lengthScale: Float = 1.0f,
-        noiseW: Float = 0.6f
+        noiseW: Float = 0.45f
     ): FloatArray {
         require(tokenIds.size >= 3) { "Kala token sequence must contain BOS, phone(s), EOS" }
         require(speakerId in 0L..5L) { "Kala speaker ID is outside the checkpoint" }
