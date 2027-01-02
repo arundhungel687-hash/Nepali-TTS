@@ -9,8 +9,6 @@ internal object KalaTtsRuntime {
  @Volatile private var runner: KalaOrtRunner? = null
  @Volatile private var lexicon: Map<String, List<String>>? = null
  @Volatile private var vocabulary: KalaTokenEncoder.Vocabulary? = null
- private val prewarmedSpeakers = mutableSetOf<Long>()
-
  fun initialize(context: Context) = synchronized(lock) {
   if (runner != null && lexicon != null && vocabulary != null) return@synchronized
   check(KalaModelInstaller.isInstalled(context)) { "Kala को नेपाली आवाज पूर्ण रूपमा स्थापना भएको छैन" }
@@ -23,21 +21,6 @@ internal object KalaTtsRuntime {
   vocabulary = loadedVocabulary
   lexicon = loadedLexicon
   runner = loadedRunner
- }
-
- /** Load the graph and warm only the selected speaker to shorten first playback. */
- fun prewarm(context: Context, speakerId: Long) = synchronized(inferenceLock) {
-  require(speakerId in 1L..2L) { "Kala speaker ID उपलब्ध छैन" }
-  initialize(context)
-  if (speakerId in prewarmedSpeakers) return@synchronized
-  val activeRunner = runner ?: error("Kala ONNX runtime तयार भएन")
-  val activeLexicon = lexicon ?: error("Kala शब्दकोश तयार भएन")
-  val activeVocabulary = vocabulary ?: error("Kala token तालिका तयार भएन")
-  val warmupIds = KalaG2pPipeline.encode("नमस्कार", activeLexicon, activeVocabulary)
-   .tokenIds.toLongArray()
-  val discarded = activeRunner.synthesize(warmupIds, speakerId)
-  check(discarded.isNotEmpty()) { "Kala warm-up ले अडियो उत्पादन गरेन" }
-  prewarmedSpeakers.add(speakerId)
  }
 
  /** Stream bounded float-PCM chunks and stop between inference/chunk boundaries. */
