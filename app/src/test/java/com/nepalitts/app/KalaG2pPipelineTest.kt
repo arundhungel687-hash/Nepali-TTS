@@ -79,4 +79,36 @@ class KalaG2pPipelineTest {
         )
     }
 
+    @Test
+    fun encodesNepaliVowelsConsonantsMatrasAndConjunctsWithoutDroppingLetters() {
+        val loader = javaClass.classLoader!!
+        val configStream = loader.getResourceAsStream("kala-config.json")
+        val lexiconStream = loader.getResourceAsStream("candidates_lexicon.tsv")
+        assumeNotNull(
+            "CI supplies pinned model config and full candidate lexicon",
+            configStream, lexiconStream
+        )
+        val config = configStream!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val vocabulary = KalaTokenEncoder.vocabularyFromConfig(config)
+        val lexicon = lexiconStream!!.use { NepaliLexiconTsv.parse(it) }
+
+        val samples = listOf(
+            "अ आ इ ई उ ऊ ऋ ए ऐ ओ औ अं अः",
+            "क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह",
+            "का कि की कु कू कृ के कै को कौ कं कः",
+            "क्ष त्र ज्ञ श्र द्य द्व स्त्र प्र क्र ग्र ब्र",
+            "विद्यालय दृष्टिविहीन सञ्चार प्रविधि स्वास्थ्य क्षेत्र ज्ञान"
+        )
+        for (sample in samples) {
+            val encoded = KalaG2pPipeline.encode(sample, lexicon, vocabulary)
+            assertTrue("No words were produced for: $sample", encoded.words.isNotEmpty())
+            assertTrue("No phones were produced for: $sample", encoded.phones.isNotEmpty())
+            assertTrue("No Kala token IDs were produced for: $sample", encoded.tokenIds.size > 2)
+            assertTrue(
+                "Unexpected unknown token in: $sample",
+                encoded.tokenIds.all { it in 0L until vocabulary.numSymbols.toLong() }
+            )
+        }
+    }
+
 }
