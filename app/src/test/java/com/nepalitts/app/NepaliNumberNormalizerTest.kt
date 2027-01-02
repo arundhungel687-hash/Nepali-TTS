@@ -152,4 +152,17 @@ class NepaliNumberNormalizerTest {
         }
     }
 
+    @Test fun readsDecimalFractionsDigitByDigit() {
+        assertEquals("तीन दशमलव एक चार", NepaliNumberNormalizer.normalize("३.१४"))
+        assertEquals("शून्य दशमलव पाँच", NepaliNumberNormalizer.normalize("०.५"))
+        assertEquals("बाह्र दशमलव शून्य पाँच", NepaliNumberNormalizer.normalize("12.05"))
+        assertEquals("एक सय दशमलव दुई पाँच", NepaliNumberNormalizer.normalize("१००.२५"))
+    }
+
+    @Test fun readsPercentSignsAsTheNepaliWordForPercent() {
+        assertEquals("बाह्र प्रतिशत", NepaliNumberNormalizer.normalize("१२%"))
+        assertEquals("तीन दशमलव पाँच प्रतिशत", NepaliNumberNormalizer.normalize("३.५%"))
+        assertEquals("एक सय प्रतिशत", NepaliNumberNormalizer.normalize("100٪"))
+    }
+
 }
