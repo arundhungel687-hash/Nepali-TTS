@@ -462,8 +462,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             announce("चयन गरिएको Kala आवाज उपलब्ध छैन।")
             return
         }
-        // Selecting a speaker only changes its ID. Background initialization never
-        // synthesizes a discarded sample; the user's text is the first utterance.
+        // Selecting a speaker changes its ID, then primes one short inference in the
+        // background. The sample is discarded and never interrupts TalkBack or playback.
         NepaliTtsEngine.selectedVoice = model
         restartNepaliEngine(announcement + " अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
         scheduleKalaInitialization()
