@@ -36,7 +36,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var pendingEngineAnnouncement: String? = null
     // Prevent two large model downloads from writing to the same voice folder.
     private val modelInstallInProgress = AtomicBoolean(false)
-    private val kalaWarmupScheduled = AtomicBoolean(false)
+    private val kalaInitializationScheduled = AtomicBoolean(false)
     // Keep TalkBack informed of meaningful download milestones without speaking every 1% update.
     private var lastAnnouncedDownloadPercent = -10
     private var speechVolume = 1.0f
@@ -136,10 +136,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         input.requestFocus()
                         announce("कृपया पहिले नेपाली पाठ लेख्नुहोस्")
                     }
-                    isKalaVoiceSelected() && (modelInstallInProgress.get() || kalaWarmupScheduled.get()) -> {
-                        // Keep the request while the downloaded model is being loaded
-                        // and the Android TTS service is rebound. Do not wait for a
-                        // discarded speaker warm-up; onInit will play this exact text.
+                    isKalaVoiceSelected() && (modelInstallInProgress.get() || kalaInitializationScheduled.get()) -> {
+                        // Keep the request while the model/session is being loaded and Android
+                        // rebinds the TTS service. Play the exact user text when ready.
                         pendingSpeechText = spokenText
                         showStatus("Kala आवाज तयार हुँदैछ। तयार भएपछि तपाईंको पाठ स्वतः पढिनेछ।")
                     }
@@ -151,7 +150,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         // Android can briefly return an incomplete voice list just after a service bind.
                         // Re-check once on the user's first tap before reporting that Nepali is unavailable.
                         nepaliReady = findNepaliVoice()
-                        if (nepaliReady && !(isKalaVoiceSelected() && kalaWarmupScheduled.get())) {
+                        if (nepaliReady && !(isKalaVoiceSelected() && kalaInitializationScheduled.get())) {
                             speakNepaliText(spokenText)
                         } else if (nepaliReady) {
                             pendingSpeechText = spokenText
@@ -306,9 +305,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
             tts = TextToSpeech(this, this, nepaliEnginePackage)
-            // Warm the selected Kala speaker in the background after the app opens.
-            // The first user request is queued until this one-time inference finishes.
-            scheduleKalaWarmup()
+            // Load the Kala model and ONNX session in the background without generating
+            // a discarded sample. The first inference is the user's actual sentence.
+            scheduleKalaInitialization()
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
         }
@@ -370,40 +369,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun scheduleKalaWarmup() {
-        if (!kalaWarmupScheduled.compareAndSet(false, true)) return
+    private fun scheduleKalaInitialization() {
+        if (!kalaInitializationScheduled.compareAndSet(false, true)) return
         android.os.Handler(mainLooper).postDelayed({
             if (isFinishing || isDestroyed) {
-                kalaWarmupScheduled.set(false)
+                kalaInitializationScheduled.set(false)
                 return@postDelayed
             }
             if (!KalaModelInstaller.isInstalled(applicationContext)) {
-                kalaWarmupScheduled.set(false)
+                kalaInitializationScheduled.set(false)
                 return@postDelayed
             }
-            val selected = NepaliTtsEngine.selectedVoice
-            val speakerId = when (selected) {
-                NepaliTtsEngine.VOICE_KALA_BARSHA -> 1L
-                NepaliTtsEngine.VOICE_KALA_KALA -> 2L
-                else -> {
-                    kalaWarmupScheduled.set(false)
-                    return@postDelayed
-                }
+            if (!isKalaVoiceSelected()) {
+                kalaInitializationScheduled.set(false)
+                return@postDelayed
             }
             Thread({
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT)
                     val startedAt = android.os.SystemClock.elapsedRealtime()
-                    KalaTtsRuntime.prewarm(applicationContext, speakerId)
+                    KalaTtsRuntime.initialize(applicationContext)
                     android.util.Log.i(
                         "NepaliTTS",
-                        "Kala speaker $speakerId background warm-up completed in " +
+                        "Kala model/session background initialization completed in " +
                             (android.os.SystemClock.elapsedRealtime() - startedAt) + " ms"
                     )
-                    kalaWarmupScheduled.set(false)
+                    kalaInitializationScheduled.set(false)
                     runOnUiThread { speakPendingSpeechIfReady() }
                 } catch (error: Throwable) {
-                    kalaWarmupScheduled.set(false)
+                    kalaInitializationScheduled.set(false)
                     android.util.Log.w("NepaliTTS", "Kala background warm-up failed", error)
                     // A failed optional warm-up must not leave the user's queued text stuck.
                     runOnUiThread { speakPendingSpeechIfReady() }
@@ -418,7 +412,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     /** Start queued text only after background warm-up and Android TTS binding are both ready. */
     private fun speakPendingSpeechIfReady() {
-        if (!engineReady || (isKalaVoiceSelected() && kalaWarmupScheduled.get())) return
+        if (!engineReady || (isKalaVoiceSelected() && kalaInitializationScheduled.get())) return
         val queued = pendingSpeechText ?: return
         if (!nepaliReady) nepaliReady = findNepaliVoice()
         if (!nepaliReady) return
@@ -446,9 +440,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 )
                 runOnUiThread {
                     restartNepaliEngine("Kala का दुई आवाज स्थापना भए। अहिले Kala आवाज १ तयार छ।")
-                    // Finish one hidden inference before the user’s first playback.
-                    // This moves the model's cold-start cost out of the first sentence.
-                    scheduleKalaWarmup()
+                    // Release queued speech after model/session initialization is confirmed.
+                    scheduleKalaInitialization()
                 }
             } catch (error: Throwable) {
                 runOnUiThread { announce("Kala आवाज स्थापना हुन सकेन। " + (error.message ?: "त्रुटि")) }
@@ -467,11 +460,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             announce("चयन गरिएको Kala आवाज उपलब्ध छैन।")
             return
         }
-        // Selecting a speaker only changes its ID. Do not synthesize a discarded
-        // sample first; the user's next text is the first utterance to be generated.
+        // Selecting a speaker only changes its ID. Background initialization never
+        // synthesizes a discarded sample; the user's text is the first utterance.
         NepaliTtsEngine.selectedVoice = model
         restartNepaliEngine(announcement + " अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
-        scheduleKalaWarmup()
+        scheduleKalaInitialization()
     }
 
     private fun speakNepaliText(spokenText: String) {
@@ -645,7 +638,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         // If the user pressed Read during Android's initial bind, play that request
         // as soon as the service and Nepali voice are both ready.
         val queuedSpeech = pendingSpeechText
-        if (queuedSpeech != null && nepaliReady && !kalaWarmupScheduled.get()) {
+        if (queuedSpeech != null && nepaliReady && !kalaInitializationScheduled.get()) {
             pendingSpeechText = null
             status.post { speakNepaliText(queuedSpeech) }
         } else if (queuedSpeech != null && nepaliReady) {
