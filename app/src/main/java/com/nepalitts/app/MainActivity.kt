@@ -305,9 +305,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             showStatus("नेपाली TTS इन्जिन सुरु हुँदैछ।")
             tts = TextToSpeech(this, this, nepaliEnginePackage)
-            // Load the Kala model and prime one tiny ONNX inference in the background.
-            // The discarded sample is never played; it removes cold-start cost from the
-            // first sentence the user actually asks the app to read.
+            // Load and validate the Kala model/session in the background only.
+            // Do not synthesize a discarded sample: on CPU it can take as long as
+            // the user's actual sentence and unnecessarily delays the first read.
             scheduleKalaInitialization()
         } catch (_: Exception) {
             showStatus("TTS सेवा खोल्न सकिएन। फोनको Text-to-speech सेटिङ जाँच गर्नुहोस्।")
@@ -393,7 +393,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     KalaTtsRuntime.prewarm(applicationContext, speakerId)
                     android.util.Log.i(
                         "NepaliTTS",
-                        "Kala model/session and first-inference background preparation completed in " +
+                        "Kala model/session load-only preparation completed in " +
                             (android.os.SystemClock.elapsedRealtime() - startedAt) + " ms"
                     )
                     kalaInitializationScheduled.set(false)
@@ -462,8 +462,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             announce("चयन गरिएको Kala आवाज उपलब्ध छैन।")
             return
         }
-        // Selecting a speaker changes its ID, then primes one short inference in the
-        // background. The sample is discarded and never interrupts TalkBack or playback.
+        // Selecting a speaker changes its ID, then validates the model/session in the
+        // background without running a discarded inference or delaying the first read.
         NepaliTtsEngine.selectedVoice = model
         restartNepaliEngine(announcement + " अब नेपालीमा पढ्नुहोस् थिच्नुहोस्।")
         scheduleKalaInitialization()
